@@ -44,6 +44,7 @@ Breaking into cybersecurity has a chicken-and-egg problem: every job wants exper
 - **Decisions, not trivia** — verify, investigate, contain, document, escalate, and communicate. Escalating correctly is a *win*; some cases are deliberately above your tier.
 - **Honest grading** — seven skills scored per case (technical, investigation, security judgment, communication, documentation, process, efficiency) with a full debrief against a competent analyst's approach.
 - **Industry-standard tools** — the workflows and terminology transfer straight to a real SOC.
+- **Triage drill** — 25 quick-fire alerts where you call the verdict, severity and MITRE ATT&CK technique, then see the evidence and the next step a Tier 1 analyst would take.
 - **Practice like a shift** — an endless mode deals case after case with a running score and streak, then an end-of-shift summary, so you can drill without clearing tiers.
 - **Guided learning paths** — ordered curricula that pair each SOP (with a knowledge check) with the cases that apply it, so you learn the concept before you're tested on it.
 - **Assign & grade** — a teacher console builds an assignment into a shareable link and decodes returned receipts in a gradebook, all with no backend or accounts.
@@ -74,6 +75,22 @@ Not sure where to start? **Learning paths** are guided mini-curricula that pair 
 Each lesson is a real SOP with a one-question check that reinforces the rule:
 
 ![Lesson with knowledge check](docs/screenshots/lesson.png)
+
+---
+
+## Triage drill
+
+Sometimes you just want reps. **🎯 Triage drill** (top of the home screen, or `#drill`) deals single alerts as they'd land in a SOC queue — raw Sysmon, Windows Security, EDR, Suricata, DNS, proxy, email-gateway and Okta fields plus the enrichment the SIEM attached — and you make three calls:
+
+| Call | Points | Notes |
+|------|:------:|-------|
+| **Verdict** | 50 | True positive · benign true positive (real behaviour, but authorized) · false positive (the behaviour the rule hunts for didn't happen) |
+| **Severity** after triage | 20 | Half credit one step off |
+| **ATT&CK technique** the detection is about | 30 | Four choices; IDs and names checked against ATT&CK Enterprise v20.1 |
+
+Each answer reveals the key evidence, the next step, and why. The **Weak areas** view breaks your score down by category and by verdict type, lists verdict mix-ups ("called a benign true positive a true positive ×2") and the techniques to review. A built-in Base64 decoder handles PowerShell `-enc` blobs.
+
+25 alerts across endpoint, network, email and identity, at three difficulty levels, with a deliberate mix of true positives, benign true positives and false positives. Every external indicator uses documentation ranges (RFC 5737) and `example.*` domains.
 
 ---
 
@@ -159,18 +176,20 @@ src/
     spl.ts           the Splunk SPL query engine
     terminal.ts      the Windows command emulator
   scenarios/         one file per tier — data, not code (sd1.ts, soc1.ts, …)
+  drill/             triage drill alerts (alerts.ts) and scoring (scoring.ts)
   ui/                React app: the tool consoles, work panel, briefing, debrief
 docs/
   SCENARIO_AUTHORING.md   how to write a new scenario
 scripts/
   validate.ts        proves every scenario is completable and grades correctly
+  validate-drill.ts  checks the drill's answer keys, indicators and scoring
 ```
 
 Scenarios are **data**. Each one patches a copy of the world and declares, as matchers over the action log, what a good analyst checks, does, and must not do. Adding a scenario is adding one object — see [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md).
 
 ### Every scenario is provably winnable
 
-`npm run validate` synthesises the ideal analyst's actions from each scenario's own grading rules, runs the real grading engine, and asserts the run passes with a high score — while an empty attempt fails. If a scenario can't be completed with its documented tools, or grades wrong, the check fails instead of teaching you something false. All 96 pass.
+`npm run validate` synthesises the ideal analyst's actions from each scenario's own grading rules, runs the real grading engine, and asserts the run passes with a high score — while an empty attempt fails. If a scenario can't be completed with its documented tools, or grades wrong, the check fails instead of teaching you something false. All 96 pass. `npm run validate:drill` does the same for the triage drill: every answer key is consistent, every indicator is fictional, and the scoring, weak-area summary and saved progress behave as documented.
 
 ---
 
