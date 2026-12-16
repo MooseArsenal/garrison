@@ -43,7 +43,7 @@ for (const a of DRILL_ALERTS) {
   const text = [...a.fields.flat(), ...(a.context ?? []), ...a.evidence, a.nextStep, a.explain].join(' ');
   for (const ip of text.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g) ?? []) {
     const ok = /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
-      /^192\.0\.2\./.test(ip) || /^198\.51\.100\./.test(ip) || /^203\.0\.113\./.test(ip);
+      /^192\.0\.2\./.test(ip) || /^198\.51\.100\./.test(ip) || /^203\.0\.113\./.test(ip) || /^(127\.0\.0\.1|0\.0\.0\.0)$/.test(ip);
     check(ok, at + `IP ${ip} is not RFC 1918 / RFC 5737`);
   }
   for (const host of text.match(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|app|live|ru|cn|xyz|info)\b/gi) ?? []) {
@@ -51,7 +51,8 @@ for (const a of DRILL_ALERTS) {
     check(ok, at + `domain ${host} is not fictional`);
   }
 }
-check(DRILL_ALERTS.length === 25, `expected 25 alerts, found ${DRILL_ALERTS.length}`);
+check(DRILL_ALERTS.length >= 100, `expected at least 100 alerts, found ${DRILL_ALERTS.length}`);
+DRILL_ALERTS.forEach((a, i) => check(a.id === `td-${String(i + 1).padStart(2, '0')}`, `alert ${i + 1} should be td-${String(i + 1).padStart(2, '0')}, found ${a.id}`));
 check(verdictsSeen.size === 3, 'every verdict type should appear');
 check(catsSeen.size === CATEGORIES.length, 'every category should appear');
 for (const d of [1, 2, 3]) check(DRILL_ALERTS.some((a) => a.difficulty === d), `no alerts at difficulty ${d}`);
@@ -101,8 +102,8 @@ const mem = new Map<string, string>();
 };
 check(Object.keys(loadDrill().answers).length === 0, 'empty storage loads empty progress');
 mem.set(DRILL_KEY, '{not json'); check(Object.keys(loadDrill().answers).length === 0, 'corrupt storage loads empty progress');
-mem.set(DRILL_KEY, JSON.stringify({ answers: { 'td-99': { verdict: 'true_positive', severity: 'low', technique: 'T1105', score: 100, at: 'x' } } }));
-check(!loadDrill().answers['td-99'], 'answers for unknown alerts are dropped');
+mem.set(DRILL_KEY, JSON.stringify({ answers: { 'td-999': { verdict: 'true_positive', severity: 'low', technique: 'T1105', score: 100, at: 'x' } } }));
+check(!loadDrill().answers['td-999'], 'answers for unknown alerts are dropped');
 
 let p: DrillProgress = resetDrill();
 const [a1, a2, a3, a4] = ['td-05', 'td-08', 'td-13', 'td-02'].map((id) => DRILL_ALERTS.find((a) => a.id === id)!);

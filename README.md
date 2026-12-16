@@ -44,7 +44,7 @@ Breaking into cybersecurity has a chicken-and-egg problem: every job wants exper
 - **Decisions, not trivia** — verify, investigate, contain, document, escalate, and communicate. Escalating correctly is a *win*; some cases are deliberately above your tier.
 - **Honest grading** — seven skills scored per case (technical, investigation, security judgment, communication, documentation, process, efficiency) with a full debrief against a competent analyst's approach.
 - **Industry-standard tools** — the workflows and terminology transfer straight to a real SOC.
-- **Triage drill** — 25 quick-fire alerts where you call the verdict, severity and MITRE ATT&CK technique, then see the evidence and the next step a Tier 1 analyst would take.
+- **Triage drill** — 105 quick-fire alerts where you call the verdict, severity and MITRE ATT&CK technique, then see the evidence and the next step a Tier 1 analyst would take.
 - **Practice like a shift** — an endless mode deals case after case with a running score and streak, then an end-of-shift summary, so you can drill without clearing tiers.
 - **Guided learning paths** — ordered curricula that pair each SOP (with a knowledge check) with the cases that apply it, so you learn the concept before you're tested on it.
 - **Assign & grade** — a teacher console builds an assignment into a shareable link and decodes returned receipts in a gradebook, all with no backend or accounts.
@@ -90,7 +90,7 @@ Sometimes you just want reps. **🎯 Triage drill** (top of the home screen, or 
 
 Each answer reveals the key evidence, the next step, and why. The **Weak areas** view breaks your score down by category and by verdict type, lists verdict mix-ups ("called a benign true positive a true positive ×2") and the techniques to review. A built-in Base64 decoder handles PowerShell `-enc` blobs.
 
-25 alerts across endpoint, network, email and identity, at three difficulty levels, with a deliberate mix of true positives, benign true positives and false positives. Every external indicator uses documentation ranges (RFC 5737) and `example.*` domains.
+105 alerts across endpoint (32), network (27), email (20) and identity & cloud (26), at three difficulty levels, with a deliberate mix of 60 true positives, 21 benign true positives and 24 false positives. They cover 72 different ATT&CK techniques, from LSASS dumping and Kerberoasting to CloudTrail tampering, HTML smuggling and container escapes. Every external indicator uses documentation ranges (RFC 5737) and `example.*` domains.
 
 ---
 
@@ -176,7 +176,7 @@ src/
     spl.ts           the Splunk SPL query engine
     terminal.ts      the Windows command emulator
   scenarios/         one file per tier — data, not code (sd1.ts, soc1.ts, …)
-  drill/             triage drill alerts (alerts.ts) and scoring (scoring.ts)
+  drill/             triage drill alerts (alerts.ts + pack-*.ts) and scoring (scoring.ts)
   ui/                React app: the tool consoles, work panel, briefing, debrief
 docs/
   SCENARIO_AUTHORING.md   how to write a new scenario
