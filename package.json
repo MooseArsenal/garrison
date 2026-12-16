@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "validate": "tsx scripts/validate.ts"
+    "validate": "tsx scripts/validate.ts",
+    "validate:drill": "tsx scripts/validate-drill.ts"
   },
   "dependencies": {
     "react": "^18.3.1",
