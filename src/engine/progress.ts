@@ -16,9 +16,21 @@ export interface ProgressStore {
   lessons: Record<string, boolean>; // learning-path lesson steps completed, keyed "pathId#stepIndex"
 }
 
-function safeParse<T>(raw: string | null, fallback: T): T {
+// Stored values can be corrupted or hand-edited: only accept a stored field
+// when it has the same basic shape as the default, otherwise keep the default.
+const shapeOf = (x: unknown): string => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x);
+function safeParse<T extends object>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
-  try { return { ...fallback, ...JSON.parse(raw) }; } catch { return fallback; }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (shapeOf(parsed) !== 'object') return fallback;
+    const out = { ...fallback } as Record<string, unknown>;
+    for (const k of Object.keys(fallback)) {
+      const v = (parsed as Record<string, unknown>)[k];
+      if (shapeOf(v) === shapeOf(out[k])) out[k] = v;
+    }
+    return out as T;
+  } catch { return fallback; }
 }
 
 export function loadProgress(): ProgressStore {
