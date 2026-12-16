@@ -7,7 +7,9 @@ import {
   MAX_POINTS, decodeBase64, loadDrill, orderedOptions, recordDrill, resetDrill, scoreAnswer, summarize,
   type DrillAnswer, type DrillProgress,
 } from '../drill/scoring';
+import { VERDICT_CONFUSION, coachFor, loadMentorMode, saveMentorMode } from '../drill/coach';
 import { Diff, Modal, scoreColor, useToast } from './common';
+import { MentorBefore, MentorDebrief } from './Mentor';
 
 const VERDICT_LABEL = Object.fromEntries(VERDICTS.map((v) => [v.id, v.label])) as Record<DrillVerdict, string>;
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<DrillCategory, string>;
@@ -23,6 +25,7 @@ export function Drill({ onExit }: { onExit: () => void }) {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [view, setView] = useState<'drill' | 'summary'>('drill');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [mentor, setMentor] = useState<boolean>(loadMentorMode);
   const toast = useToast();
   const [currentId, setCurrentId] = useState<string>(() => (DRILL_ALERTS.find((a) => !loadDrill().answers[a.id]) ?? DRILL_ALERTS[0]).id);
 
@@ -58,7 +61,7 @@ export function Drill({ onExit }: { onExit: () => void }) {
           <button className="btn ghost sm" onClick={onExit}>← Menu</button>
           <div>
             <h1 className="drill-h">Triage drill</h1>
-            <div className="sub dim small">Call the verdict, severity and ATT&amp;CK technique for each alert. Tier 1 pace.</div>
+            <div className="sub dim small">{mentor ? 'Call the verdict, severity and ATT&CK technique. A senior analyst talks you through each one.' : 'Call the verdict, severity and ATT&CK technique for each alert. Tier 1 pace.'}</div>
           </div>
         </div>
         <div className="flex" style={{ gap: 8 }}>
@@ -95,6 +98,10 @@ export function Drill({ onExit }: { onExit: () => void }) {
                 <input id="drill-open" type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
                 Unanswered only
               </label>
+              <label className="drill-check" title="A senior analyst frames each alert, asks guiding questions, and debriefs your answer in depth. Turn it off for a quick-fire run.">
+                <input id="drill-mentor" type="checkbox" checked={mentor} onChange={(e) => { setMentor(e.target.checked); saveMentorMode(e.target.checked); }} />
+                Mentor mode
+              </label>
               <span className="grow" />
               <span className="small dim">{list.length} alert{list.length === 1 ? '' : 's'} match</span>
             </div>
@@ -114,7 +121,7 @@ export function Drill({ onExit }: { onExit: () => void }) {
             {!current
               ? <div className="card empty">{onlyOpen ? 'Every alert in this filter is answered. Clear "Unanswered only" to review them, or open Weak areas.' : 'No alerts match these filters.'}</div>
               : <AlertWork key={`${current.id}:${progress.answers[current.id]?.at ?? 'open'}`} alert={current} number={DRILL_ALERTS.indexOf(current) + 1}
-                  saved={progress.answers[current.id]}
+                  saved={progress.answers[current.id]} mentor={mentor}
                   onSubmit={(a) => {
                     const p = recordDrill(progress, current, a);
                     setProgress(p);
@@ -140,8 +147,8 @@ export function Drill({ onExit }: { onExit: () => void }) {
   );
 }
 
-function AlertWork({ alert, number, saved, onSubmit, onPrev, onNext }: {
-  alert: DrillAlert; number: number; saved?: DrillAnswer & { score: number };
+function AlertWork({ alert, number, saved, mentor, onSubmit, onPrev, onNext }: {
+  alert: DrillAlert; number: number; saved?: DrillAnswer & { score: number }; mentor: boolean;
   onSubmit: (a: DrillAnswer) => void; onPrev: () => void; onNext: () => void;
 }) {
   const [verdict, setVerdict] = useState<DrillVerdict | ''>(saved?.verdict ?? '');
@@ -180,6 +187,7 @@ function AlertWork({ alert, number, saved, onSubmit, onPrev, onNext }: {
             <ul>{alert.context.map((c) => <li key={c}>{c}</li>)}</ul>
           </div>
         )}
+        {mentor && !revealed && <MentorBefore key={alert.id} alert={alert} />}
       </section>
 
       <section className="card drill-answer">
@@ -235,12 +243,16 @@ function AlertWork({ alert, number, saved, onSubmit, onPrev, onNext }: {
                 <div>{result.techniqueOk ? '✓' : '✗'} Technique {result.technique}/30{!result.techniqueOk && <> · answer: <b className="mono">{alert.answer.technique}</b></>}</div>
               </div>
             </div>
-            <div className="drill-label">Key evidence</div>
-            <ul>{alert.evidence.map((e) => <li key={e}>{e}</li>)}</ul>
-            <div className="drill-label">Next step</div>
-            <p>{alert.nextStep}</p>
-            <div className="drill-label">Why</div>
-            <p>{alert.explain}</p>
+            {mentor
+              ? <MentorDebrief alert={alert} answer={{ verdict: verdict as DrillVerdict, severity: severity as DrillSeverity, technique, notes: notes.trim() || undefined }} score={result.total} />
+              : (<>
+                <div className="drill-label">Key evidence</div>
+                <ul>{alert.evidence.map((e) => <li key={e}>{e}</li>)}</ul>
+                <div className="drill-label">Next step</div>
+                <p>{alert.nextStep}</p>
+                <div className="drill-label">Why</div>
+                <p>{alert.explain}</p>
+              </>)}
             <div className="between" style={{ marginTop: 12 }}>
               <button className="btn ghost sm" onClick={retry}>↺ Try again</button>
               <button className="btn primary" id="drill-next" onClick={onNext}>Next alert →</button>
@@ -254,6 +266,12 @@ function AlertWork({ alert, number, saved, onSubmit, onPrev, onNext }: {
 
 function Summary({ progress, onReset, onOpen }: { progress: DrillProgress; onReset: () => void; onOpen: (id: string) => void }) {
   const s = useMemo(() => summarize(progress), [progress]);
+  // the take-away habit from each alert that lost points, worst first
+  const habits = useMemo(() => DRILL_ALERTS
+    .filter((a) => progress.answers[a.id] && progress.answers[a.id].score < MAX_POINTS && coachFor(a))
+    .sort((a, b) => progress.answers[a.id].score - progress.answers[b.id].score)
+    .slice(0, 6)
+    .map((a) => ({ id: a.id, habit: coachFor(a)!.habit })), [progress]);
   if (!s.answered) {
     return <div className="card empty">Triage a few alerts and your weak areas will show up here.</div>;
   }
@@ -290,6 +308,20 @@ function Summary({ progress, onReset, onOpen }: { progress: DrillProgress; onRes
           )}
         </div>
       </div>
+      {(s.confusions.length > 0 || habits.length > 0) && (
+        <div className="card mentor-plan">
+          <div className="mentor-head"><span className="mentor-badge">Senior analyst</span><span className="small dim">what I would have you work on</span></div>
+          {s.confusions.slice(0, 2).map((c) => (
+            <p key={c.actual + c.chosen}><b>You called a {VERDICT_LABEL[c.actual].toLowerCase()} a {VERDICT_LABEL[c.chosen].toLowerCase()} {c.count === 1 ? 'once' : `${c.count} times`}.</b> {VERDICT_CONFUSION[`${c.actual}>${c.chosen}`]}</p>
+          ))}
+          {habits.length > 0 && (<>
+            <div className="drill-label">Habits to build, from the alerts you dropped points on</div>
+            <ul>
+              {habits.map((h) => <li key={h.id}>{h.habit} <button className="linkish small" onClick={() => onOpen(h.id)}>#{DRILL_ALERTS.findIndex((a) => a.id === h.id) + 1}</button></li>)}
+            </ul>
+          </>)}
+        </div>
+      )}
       {s.missedTechniques.length > 0 && (
         <div className="card">
           <h4>ATT&amp;CK techniques to review</h4>

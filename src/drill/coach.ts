@@ -56,7 +56,7 @@ const VERDICT_LABEL = Object.fromEntries(VERDICTS.map((v) => [v.id, v.label.toLo
 /** What it says about your read when you call verdict X and it was Y. Keyed `${actual}>${chosen}`. */
 export const VERDICT_CONFUSION: Record<string, string> = {
   'true_positive>benign_true_positive':
-    'You found a reason to relax and stopped looking. A benign true positive needs positive proof that the activity was authorised: a change ticket, a named owner, a baseline that matches. "Nothing bad happened yet" is not authorisation, and neither is "an admin account did it" — admin accounts are exactly what attackers go after.',
+    'You found a reason to relax and stopped looking. A benign true positive needs positive proof that the activity was authorised: a change ticket, a named owner, a baseline that matches. "Nothing bad happened yet" is not authorisation, and neither is "an admin account did it": admin accounts are exactly what attackers go after.',
   'true_positive>false_positive':
     'Calling this a false positive says the rule was wrong about what happened. It was not: the behaviour it hunts for is right there in the log. When you feel the urge to close something as a false positive, say out loud which part of the rule logic misfired. If you cannot name it, it is not a false positive.',
   'benign_true_positive>true_positive':

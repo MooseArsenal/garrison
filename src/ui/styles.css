@@ -484,6 +484,41 @@ fieldset:disabled .drill-opt, fieldset:disabled .drill-pill { cursor: default; }
 .drill-score { font-family: var(--display); font-size: 40px; font-weight: 700; line-height: 1; }
 .drill-score span { font-size: 16px; }
 .drill-breakdown { text-align: right; }
+.mentor { margin-top: 14px; background: var(--field); box-shadow: none; }
+.drill-alert .mentor { padding: 12px 14px; }
+.mentor-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.mentor-badge { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 9px; }
+.mentor-say { margin: 0 0 8px; line-height: 1.5; }
+.mentor-asks { margin: 0 0 10px; padding-left: 20px; }
+.mentor-asks li { margin-bottom: 6px; line-height: 1.45; }
+.mentor-debrief { margin-top: 12px; }
+.mentor-debrief p { line-height: 1.5; }
+.mentor-calls { list-style: none; padding: 0 !important; margin: 0; }
+.mentor-calls li { display: flex; gap: 10px; padding: 8px 10px; border-radius: 9px; margin-bottom: 6px; line-height: 1.45; border: 1px solid var(--border); }
+.mentor-calls li.ok { background: var(--wash-pass); }
+.mentor-calls li.near { background: var(--wash-med); }
+.mentor-calls li.miss { background: var(--wash-crit); }
+.mentor-mark { font-weight: 700; }
+.mentor-read, .mentor-whynot { margin: 0; }
+.mentor-read dt, .mentor-whynot dt { margin-top: 8px; display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+.mentor-read dt > .mono:first-child { font-weight: 600; white-space: nowrap; }
+.mentor-val { color: var(--text-faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mentor-read dd, .mentor-whynot dd { margin: 2px 0 0; line-height: 1.5; }
+.mentor-whynot dt { display: block; }
+.mentor-more { margin-top: 10px; border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; background: var(--field); }
+.mentor-more summary, .mentor-chat summary { cursor: pointer; }
+.mentor-trap { border-left: 3px solid var(--accent); padding-left: 10px; }
+.mentor-note { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 0 0 6px; }
+.mentor-habit { margin-top: 12px !important; padding: 10px 12px; border-radius: 9px; background: var(--accent-weak); }
+.mentor-chat { margin-top: 12px; border-top: 1px dashed var(--border-2); padding-top: 10px; }
+.mentor-log { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; max-height: 360px; overflow-y: auto; }
+.mentor-msg { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 11px; border-radius: 10px; line-height: 1.5; max-width: 92%; }
+.mentor-msg.user { align-self: flex-end; background: var(--accent-weak); }
+.mentor-msg.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+.mentor-input { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 6px; }
+.mentor-input textarea { flex: 1; min-width: 0; }
+.mentor-err { color: var(--red); margin-bottom: 6px; }
+.mentor-key input, .mentor-key select { width: 100%; }
 .drill-tools { margin-top: 14px; }
 .drill-tools summary { cursor: pointer; }
 .drill-tools textarea { width: 100%; margin-top: 10px; }

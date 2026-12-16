@@ -1,0 +1,201 @@
+// Optional live mentor: "ask the senior analyst" during the triage drill.
+//
+// Garrison has no backend, so this talks to the Claude API straight from the
+// browser with a key the learner (or their instructor) supplies. Security
+// choices, all deliberate:
+//   - No key ships with the app. Without one, mentor mode still works fully
+//     from the written coach notes; only the free-form chat is unavailable.
+//   - The key lives in memory. "Keep for this tab" stores it in sessionStorage
+//     (gone when the tab closes); it is never written to localStorage, never
+//     put in a URL, a share link, an assignment, or exported progress.
+//   - The production CSP allows connections to api.anthropic.com only, and
+//     only when the build has the feature on (VITE_GARRISON_AI, default on).
+//   - Replies are rendered as plain text. The model gets no tools.
+//   - Before the learner submits, the answer key is not in the prompt at all,
+//     so the mentor cannot leak what it was never told.
+//   - The SDK is loaded on demand, so it costs nothing until someone uses it.
+
+import type Anthropic from '@anthropic-ai/sdk';
+import { ATTACK, VERDICTS, type DrillAlert } from '../drill/alerts';
+import { coachFor } from '../drill/coach';
+import type { DrillAnswer } from '../drill/scoring';
+
+export const AI_AVAILABLE: boolean = import.meta.env.VITE_GARRISON_AI !== 'off';
+
+export const MENTOR_MODELS = [
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best explanations)' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (faster, cheaper)' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (cheapest)' },
+] as const;
+export type MentorModel = (typeof MENTOR_MODELS)[number]['id'];
+export const DEFAULT_MODEL: MentorModel = 'claude-opus-5-5';
+
+export const MAX_QUESTION_CHARS = 1200;
+export const MAX_TURNS_PER_ALERT = 20;
+
+// ---------------- key handling ----------------
+
+const KEY_SLOT = 'garrison.ai.key';
+const MODEL_SLOT = 'garrison.ai.model';
+const KEY_RE = /^sk-ant-[A-Za-z0-9_-]{20,300}$/;
+let memoryKey = '';
+
+export function looksLikeKey(k: string): boolean { return KEY_RE.test(k.trim()); }
+
+export function getKey(): string {
+  if (memoryKey) return memoryKey;
+  try {
+    const k = sessionStorage.getItem(KEY_SLOT) ?? '';
+    if (looksLikeKey(k)) memoryKey = k;
+  } catch { /* storage blocked */ }
+  return memoryKey;
+}
+
+export function setKey(k: string, keepForTab: boolean): void {
+  memoryKey = k.trim();
+  try {
+    if (keepForTab && memoryKey) sessionStorage.setItem(KEY_SLOT, memoryKey);
+    else sessionStorage.removeItem(KEY_SLOT);
+  } catch { /* storage blocked: the key stays in memory only */ }
+}
+
+export function forgetKey(): void {
+  memoryKey = '';
+  try { sessionStorage.removeItem(KEY_SLOT); } catch { /* ignore */ }
+}
+
+export function getModel(): MentorModel {
+  try {
+    const m = localStorage.getItem(MODEL_SLOT);
+    if (MENTOR_MODELS.some((x) => x.id === m)) return m as MentorModel;
+  } catch { /* ignore */ }
+  return DEFAULT_MODEL;
+}
+export function setModel(m: MentorModel): void {
+  try { localStorage.setItem(MODEL_SLOT, m); } catch { /* ignore */ }
+}
+
+// ---------------- prompt ----------------
+
+const SYSTEM = `You are a senior SOC analyst at Kestrel Dynamics, a fictional company, sitting next to a new Tier 1 analyst while they work through a training alert. Every host, user, address and domain in the alert is invented for training.
+
+Your job is to make them a better analyst, not to finish the alert for them. Talk the way a good mentor at the next desk talks: plain, direct, specific to the fields in front of you both. Explain what a field means and what normal looks like when that is what they are missing. Prefer one pointed question or one clear explanation over a lecture. Keep replies short, usually under 150 words, unless they ask you to go deeper. Write plain text only: no markdown, no headings, no bullet symbols, because the chat window shows your text exactly as written.
+
+There are two phases, and each alert tells you which one you are in.
+
+BEFORE they have submitted: you have deliberately not been given the answer key. Do not state or strongly imply a verdict, a severity or an ATT&CK technique, even if they ask outright; tell them kindly that making the call is the exercise, then point them at the field or enrichment line they should look at next, or ask the question that gets them there. You can explain what any field, event ID, flag, protocol or tool means in general terms.
+
+AFTER they have submitted: you have the answer key, the written coaching notes, their answer and any notes they wrote. Be honest about what they got wrong and why it matters on a real shift, and equally clear about what they did well. If they wrote notes, judge them the way you would judge a ticket note: did they record the evidence that decides the call, and a sensible next step? Where your own view and the answer key differ, the answer key stands for scoring; you may say what extra evidence would change the call.
+
+Stay on the subject of this alert, security operations and how to learn the job. If asked for something else, steer back in one sentence. This is defensive training: explain how attacks are detected and investigated, not how to carry them out.`;
+
+function alertBlock(alert: DrillAlert): string {
+  return JSON.stringify({
+    title: alert.title, source: alert.source, time: alert.time, category: alert.category,
+    fields: Object.fromEntries(alert.fields), enrichment: alert.context ?? [],
+    technique_options: alert.options.map((t) => `${t} ${ATTACK[t]}`),
+  }, null, 1);
+}
+
+function contextMessage(alert: DrillAlert, submitted: (DrillAnswer & { score?: number }) | undefined): string {
+  if (!submitted) {
+    return `Phase: BEFORE. The analyst has not submitted yet.\n\n<alert>\n${alertBlock(alert)}\n</alert>`;
+  }
+  const c = coachFor(alert);
+  const label = (v: string) => VERDICTS.find((x) => x.id === v)?.label ?? v;
+  const key = {
+    verdict: label(alert.answer.verdict), severity: alert.answer.severity,
+    technique: `${alert.answer.technique} ${ATTACK[alert.answer.technique]}`,
+    also_accepted: alert.alsoAccept ?? [],
+    evidence: alert.evidence, next_step: alert.nextStep, why: alert.explain,
+    coaching_notes: c ? { verdict_why: c.verdictWhy, severity_why: c.severityWhy, why_not: c.whyNot, common_mistake: c.trap, pivots: c.pivots } : undefined,
+  };
+  const theirs = {
+    verdict: label(submitted.verdict), severity: submitted.severity,
+    technique: `${submitted.technique} ${ATTACK[submitted.technique] ?? ''}`.trim(),
+    score: submitted.score, notes: (submitted.notes ?? '').slice(0, 2000) || '(none written)',
+  };
+  return `Phase: AFTER. The analyst has submitted.\n\n<alert>\n${alertBlock(alert)}\n</alert>\n\n<answer_key>\n${JSON.stringify(key, null, 1)}\n</answer_key>\n\n<analyst_answer>\n${JSON.stringify(theirs, null, 1)}\n</analyst_answer>`;
+}
+
+// ---------------- conversation ----------------
+
+export interface MentorTurn { role: 'user' | 'assistant'; text: string }
+
+/** One conversation about one alert in one phase. Holds the API-side history
+ *  (including thinking blocks, which must be passed back unchanged). */
+export class MentorSession {
+  private history: Anthropic.Beta.BetaMessageParam[] = [];
+  private context: string;
+  turns: MentorTurn[] = [];
+
+  constructor(alert: DrillAlert, submitted?: DrillAnswer & { score?: number }) {
+    this.context = contextMessage(alert, submitted);
+  }
+
+  get full(): boolean { return this.turns.filter((t) => t.role === 'user').length >= MAX_TURNS_PER_ALERT; }
+
+  /** Send a question; `onText` receives the reply as it streams. Resolves with the full reply. */
+  async ask(question: string, onText: (soFar: string) => void, signal?: AbortSignal): Promise<string> {
+    const q = question.trim();
+    if (!q) throw new MentorError('Type a question first.');
+    if (q.length > MAX_QUESTION_CHARS) throw new MentorError(`Keep questions under ${MAX_QUESTION_CHARS} characters.`);
+    if (this.full) throw new MentorError('That is a long conversation for one alert. Make your call, or move on to the next one.');
+    const key = getKey();
+    if (!AI_AVAILABLE) throw new MentorError('The live mentor is switched off in this build.');
+    if (!key) throw new MentorError('Add an API key to talk to the live mentor.');
+
+    const { default: AnthropicSdk } = await import('@anthropic-ai/sdk');
+    const client = new AnthropicSdk({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 90_000 });
+    const model = getModel();
+
+    // The alert context rides in the first user turn, so the prefix is stable
+    // across the conversation and cacheable.
+    const first = this.history.length === 0;
+    const userMsg: Anthropic.Beta.BetaMessageParam = {
+      role: 'user',
+      content: first ? [{ type: 'text', text: this.context }, { type: 'text', text: q }] : q,
+    };
+    const messages = [...this.history, userMsg];
+
+    let soFar = '';
+    try {
+      const stream = client.beta.messages.stream({
+        model,
+        max_tokens: 6000,
+        system: SYSTEM,
+        output_config: { effort: 'low' },
+        cache_control: { type: 'ephemeral' },
+        // If a safety classifier declines (the subject is attacker behaviour),
+        // let the API retry on its default fallback model. Haiku has none.
+        ...(model === 'claude-haiku-5-5' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+        messages,
+      }, { signal });
+      stream.on('text', (delta) => { soFar += delta; onText(soFar); });
+      const final = await stream.finalMessage();
+      if (final.stop_reason === 'refusal') {
+        throw new MentorError('The model declined to answer that one. Try rephrasing, or rely on the written coaching notes.');
+      }
+      const text = final.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
+      if (!text) throw new MentorError('The mentor returned an empty reply. Try again.');
+      this.history = [...messages, { role: 'assistant', content: final.content as Anthropic.Beta.BetaContentBlockParam[] }];
+      this.turns = [...this.turns, { role: 'user', text: q }, { role: 'assistant', text }];
+      return text;
+    } catch (e) {
+      if (e instanceof MentorError) throw e;
+      if (e instanceof AnthropicSdk.APIUserAbortError) throw new MentorError('Stopped.');
+      if (e instanceof AnthropicSdk.AuthenticationError) throw new MentorError('That API key was rejected. Check it and try again.', true);
+      if (e instanceof AnthropicSdk.PermissionDeniedError) throw new MentorError('That API key is not allowed to use this model.', true);
+      if (e instanceof AnthropicSdk.RateLimitError) throw new MentorError('Rate limited. Wait a moment and ask again.');
+      if (e instanceof AnthropicSdk.APIConnectionError) throw new MentorError('Could not reach the Claude API. Check your connection.');
+      if (e instanceof AnthropicSdk.APIError) throw new MentorError(`The Claude API returned an error (${e.status ?? 'unknown'}).`);
+      throw new MentorError('Something went wrong talking to the mentor.');
+    }
+  }
+}
+
+export class MentorError extends Error {
+  /** True when the stored key should be discarded. */
+  badKey: boolean;
+  constructor(message: string, badKey = false) { super(message); this.badKey = badKey; }
+}
