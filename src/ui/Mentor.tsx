@@ -208,7 +208,7 @@ function KeySetup({ onReady }: { onReady: () => void }) {
       <select id="mentor-model" value={model} onChange={(e) => { const m = e.target.value as MentorModel; setM(m); setModel(m); }}>
         {MENTOR_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
       </select>
-      <label className="drill-check small" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+      <label className="drill-check small" style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-start', marginTop: 10 }}>
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
         Keep the key until I close this tab
       </label>

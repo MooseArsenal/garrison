@@ -518,7 +518,8 @@ fieldset:disabled .drill-opt, fieldset:disabled .drill-pill { cursor: default; }
 .mentor-input { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 6px; }
 .mentor-input textarea { flex: 1; min-width: 0; }
 .mentor-err { color: var(--red); margin-bottom: 6px; }
-.mentor-key input, .mentor-key select { width: 100%; }
+.mentor-key input:not([type=checkbox]), .mentor-key select { width: 100%; }
+.mentor-key input[type=checkbox] { width: auto; }
 .drill-tools { margin-top: 14px; }
 .drill-tools summary { cursor: pointer; }
 .drill-tools textarea { width: 100%; margin-top: 10px; }
