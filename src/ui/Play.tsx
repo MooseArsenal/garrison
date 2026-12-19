@@ -5,7 +5,7 @@ import { instantiate } from '../engine/instantiate';
 import { grade } from '../engine/grading';
 import { SessionContext, initialTicket, TIER_TOOLS, TOOL_META, type Session } from '../engine/session';
 import { recordResult } from '../engine/progress';
-import { Modal, useToast, Diff } from './common';
+import { Modal, ThemeToggle, useToast, Diff } from './common';
 import { Briefing } from './Briefing';
 import { Debrief } from './Debrief';
 import { WorkPanel } from './WorkPanel';
@@ -155,6 +155,7 @@ function PlayInner({ onExit, shift, onNext, onEndShift, baseScenario }: PlayProp
           <div className="spacer" />
           {shift && <span className="shift-badge">🎧 {shift.label} · case {shift.caseNum}{shift.avg != null ? ` · avg ${shift.avg}` : ''}{shift.streak > 0 ? ` · 🔥${shift.streak}` : ''}</span>}
           <span className="timer">⏱ {mm}:{ss}</span>
+          <ThemeToggle />
         </div>
 
         <div className="rail">
