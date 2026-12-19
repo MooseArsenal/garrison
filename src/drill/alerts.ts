@@ -14,6 +14,7 @@ import { ENDPOINT_ALERTS } from './pack-endpoint';
 import { NETWORK_ALERTS } from './pack-network';
 import { EMAIL_ALERTS } from './pack-email';
 import { IDENTITY_ALERTS } from './pack-identity';
+import generated from './attack.generated.json';
 
 export type DrillVerdict = 'true_positive' | 'benign_true_positive' | 'false_positive';
 export type DrillSeverity = 'informational' | 'low' | 'medium' | 'high' | 'critical';
@@ -37,163 +38,51 @@ export const CATEGORIES: { id: DrillCategory; label: string }[] = [
 
 export const DIFFICULTY_LABEL: Record<DrillDifficulty, string> = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 
-/** ATT&CK Enterprise release the IDs and names below were checked against. */
-export const ATTACK_VERSION = '20.1';
+/** Technique names, tactics and the ATT&CK release come from MITRE's live
+ *  Enterprise STIX bundle, reduced at build time by `npm run sync:attack`
+ *  (scripts/sync-attack.ts). The app itself never fetches it. */
+const GENERATED = generated as {
+  attack_version: string;
+  generated_at: string;
+  techniques: Record<string, { name: string; tactics: string[]; revoked?: boolean; revoked_by?: string }>;
+};
+
+/** The whole generated table (current and revoked techniques), for the validator. */
+export const ATTACK_TECHNIQUES = GENERATED.techniques;
+export const ATTACK_GENERATED_AT: string = GENERATED.generated_at;
+
+/** ATT&CK Enterprise release the generated technique table was built from. */
+export const ATTACK_VERSION: string = GENERATED.attack_version;
+
+/** Every technique ID the drill offers as an answer option. This list is the
+ *  only hand-maintained part: names are looked up in the generated table, and
+ *  `npm run validate:drill` fails if an ID here is unknown or revoked. */
+export const DRILL_TECHNIQUES: string[] = [
+  'T1003.001', 'T1003.002', 'T1003.003', 'T1003.006', 'T1008', 'T1012', 'T1018', 'T1020',
+  'T1021.001', 'T1021.002', 'T1021.004', 'T1027', 'T1027.006', 'T1027.013', 'T1030', 'T1036.001',
+  'T1036.005', 'T1036.007', 'T1040', 'T1041', 'T1046', 'T1047', 'T1048.003', 'T1053.003',
+  'T1053.005', 'T1055', 'T1059', 'T1059.001', 'T1059.004', 'T1059.005', 'T1069.002', 'T1071.001',
+  'T1071.002', 'T1071.004', 'T1078.001', 'T1078.002', 'T1078.003', 'T1078.004', 'T1087.002', 'T1090.002',
+  'T1090.003', 'T1095', 'T1098', 'T1098.001', 'T1098.002', 'T1098.003', 'T1098.004', 'T1098.005',
+  'T1098.007', 'T1102', 'T1105', 'T1110.001', 'T1110.003', 'T1110.004', 'T1111', 'T1112',
+  'T1114.003', 'T1133', 'T1134.001', 'T1135', 'T1136.001', 'T1136.002', 'T1136.003', 'T1140',
+  'T1176.001', 'T1189', 'T1190', 'T1197', 'T1203', 'T1204.001', 'T1204.002', 'T1204.003',
+  'T1207', 'T1210', 'T1218', 'T1218.005', 'T1218.010', 'T1218.011', 'T1219', 'T1219.002',
+  'T1482', 'T1484.001', 'T1484.002', 'T1485', 'T1486', 'T1490', 'T1491.001', 'T1496.001',
+  'T1505.003', 'T1528', 'T1530', 'T1531', 'T1534', 'T1535', 'T1537', 'T1539',
+  'T1543.001', 'T1543.002', 'T1543.003', 'T1543.004', 'T1546.003', 'T1547.001', 'T1548.002', 'T1548.003',
+  'T1550.001', 'T1550.002', 'T1550.003', 'T1550.004', 'T1552.001', 'T1552.002', 'T1553.005', 'T1555',
+  'T1555.003', 'T1556.006', 'T1556.007', 'T1558.001', 'T1558.002', 'T1558.003', 'T1558.004', 'T1560.001',
+  'T1563.002', 'T1564.012', 'T1566.001', 'T1566.002', 'T1566.003', 'T1567.002', 'T1568.002', 'T1569.002',
+  'T1571', 'T1572', 'T1573.002', 'T1574.001', 'T1574.008', 'T1578.002', 'T1583.001', 'T1586.002',
+  'T1606.002', 'T1609', 'T1610', 'T1611', 'T1613', 'T1619', 'T1621', 'T1684.001',
+  'T1684.002', 'T1685', 'T1685.001', 'T1685.002', 'T1685.005', 'T1686.001', 'T1686.003',
+];
 
 /** MITRE ATT&CK (Enterprise) names for every technique the drill offers. */
-export const ATTACK: Record<string, string> = {
-  'T1003.001': 'OS Credential Dumping: LSASS Memory',
-  'T1003.002': 'OS Credential Dumping: Security Account Manager',
-  'T1003.003': 'OS Credential Dumping: NTDS',
-  'T1003.006': 'OS Credential Dumping: DCSync',
-  'T1008': 'Fallback Channels',
-  'T1012': 'Query Registry',
-  'T1018': 'Remote System Discovery',
-  'T1020': 'Automated Exfiltration',
-  'T1021.001': 'Remote Services: Remote Desktop Protocol',
-  'T1021.002': 'Remote Services: SMB/Windows Admin Shares',
-  'T1021.004': 'Remote Services: SSH',
-  'T1027': 'Obfuscated Files or Information',
-  'T1027.006': 'Obfuscated Files or Information: HTML Smuggling',
-  'T1027.013': 'Obfuscated Files or Information: Encrypted/Encoded File',
-  'T1030': 'Data Transfer Size Limits',
-  'T1036.001': 'Masquerading: Invalid Code Signature',
-  'T1036.005': 'Masquerading: Match Legitimate Resource Name or Location',
-  'T1036.007': 'Masquerading: Double File Extension',
-  'T1040': 'Network Sniffing',
-  'T1041': 'Exfiltration Over C2 Channel',
-  'T1046': 'Network Service Discovery',
-  'T1047': 'Windows Management Instrumentation',
-  'T1048.003': 'Exfiltration Over Alternative Protocol: Exfiltration Over Unencrypted Non-C2 Protocol',
-  'T1053.003': 'Scheduled Task/Job: Cron',
-  'T1053.005': 'Scheduled Task/Job: Scheduled Task',
-  'T1055': 'Process Injection',
-  'T1059': 'Command and Scripting Interpreter',
-  'T1059.001': 'Command and Scripting Interpreter: PowerShell',
-  'T1059.004': 'Command and Scripting Interpreter: Unix Shell',
-  'T1059.005': 'Command and Scripting Interpreter: Visual Basic',
-  'T1069.002': 'Permission Groups Discovery: Domain Groups',
-  'T1071.001': 'Application Layer Protocol: Web Protocols',
-  'T1071.002': 'Application Layer Protocol: File Transfer Protocols',
-  'T1071.004': 'Application Layer Protocol: DNS',
-  'T1078.001': 'Valid Accounts: Default Accounts',
-  'T1078.002': 'Valid Accounts: Domain Accounts',
-  'T1078.003': 'Valid Accounts: Local Accounts',
-  'T1078.004': 'Valid Accounts: Cloud Accounts',
-  'T1087.002': 'Account Discovery: Domain Account',
-  'T1090.002': 'Proxy: External Proxy',
-  'T1090.003': 'Proxy: Multi-hop Proxy',
-  'T1095': 'Non-Application Layer Protocol',
-  'T1098': 'Account Manipulation',
-  'T1098.001': 'Account Manipulation: Additional Cloud Credentials',
-  'T1098.002': 'Account Manipulation: Additional Email Delegate Permissions',
-  'T1098.003': 'Account Manipulation: Additional Cloud Roles',
-  'T1098.004': 'Account Manipulation: SSH Authorized Keys',
-  'T1098.005': 'Account Manipulation: Device Registration',
-  'T1098.007': 'Account Manipulation: Additional Local or Domain Groups',
-  'T1102': 'Web Service',
-  'T1105': 'Ingress Tool Transfer',
-  'T1110.001': 'Brute Force: Password Guessing',
-  'T1110.003': 'Brute Force: Password Spraying',
-  'T1110.004': 'Brute Force: Credential Stuffing',
-  'T1111': 'Multi-Factor Authentication Interception',
-  'T1112': 'Modify Registry',
-  'T1114.003': 'Email Collection: Email Forwarding Rule',
-  'T1133': 'External Remote Services',
-  'T1134.001': 'Access Token Manipulation: Token Impersonation/Theft',
-  'T1135': 'Network Share Discovery',
-  'T1136.001': 'Create Account: Local Account',
-  'T1136.002': 'Create Account: Domain Account',
-  'T1136.003': 'Create Account: Cloud Account',
-  'T1140': 'Deobfuscate/Decode Files or Information',
-  'T1176.001': 'Software Extensions: Browser Extensions',
-  'T1189': 'Drive-by Compromise',
-  'T1190': 'Exploit Public-Facing Application',
-  'T1197': 'BITS Jobs',
-  'T1203': 'Exploitation for Client Execution',
-  'T1204.001': 'User Execution: Malicious Link',
-  'T1204.002': 'User Execution: Malicious File',
-  'T1204.003': 'User Execution: Malicious Image',
-  'T1207': 'Rogue Domain Controller',
-  'T1210': 'Exploitation of Remote Services',
-  'T1218': 'System Binary Proxy Execution',
-  'T1218.005': 'System Binary Proxy Execution: Mshta',
-  'T1218.010': 'System Binary Proxy Execution: Regsvr32',
-  'T1218.011': 'System Binary Proxy Execution: Rundll32',
-  'T1219': 'Remote Access Tools',
-  'T1219.002': 'Remote Access Tools: Remote Desktop Software',
-  'T1482': 'Domain Trust Discovery',
-  'T1484.001': 'Domain or Tenant Policy Modification: Group Policy Modification',
-  'T1484.002': 'Domain or Tenant Policy Modification: Trust Modification',
-  'T1485': 'Data Destruction',
-  'T1486': 'Data Encrypted for Impact',
-  'T1490': 'Inhibit System Recovery',
-  'T1491.001': 'Defacement: Internal Defacement',
-  'T1496.001': 'Resource Hijacking: Compute Hijacking',
-  'T1505.003': 'Server Software Component: Web Shell',
-  'T1528': 'Steal Application Access Token',
-  'T1530': 'Data from Cloud Storage',
-  'T1531': 'Account Access Removal',
-  'T1534': 'Internal Spearphishing',
-  'T1535': 'Unused/Unsupported Cloud Regions',
-  'T1537': 'Transfer Data to Cloud Account',
-  'T1539': 'Steal Web Session Cookie',
-  'T1543.001': 'Create or Modify System Process: Launch Agent',
-  'T1543.002': 'Create or Modify System Process: Systemd Service',
-  'T1543.003': 'Create or Modify System Process: Windows Service',
-  'T1543.004': 'Create or Modify System Process: Launch Daemon',
-  'T1546.003': 'Event Triggered Execution: Windows Management Instrumentation Event Subscription',
-  'T1547.001': 'Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder',
-  'T1548.002': 'Abuse Elevation Control Mechanism: Bypass User Account Control',
-  'T1548.003': 'Abuse Elevation Control Mechanism: Sudo and Sudo Caching',
-  'T1550.001': 'Use Alternate Authentication Material: Application Access Token',
-  'T1550.002': 'Use Alternate Authentication Material: Pass the Hash',
-  'T1550.003': 'Use Alternate Authentication Material: Pass the Ticket',
-  'T1550.004': 'Use Alternate Authentication Material: Web Session Cookie',
-  'T1552.001': 'Unsecured Credentials: Credentials In Files',
-  'T1552.002': 'Unsecured Credentials: Credentials in Registry',
-  'T1553.005': 'Subvert Trust Controls: Mark-of-the-Web Bypass',
-  'T1555': 'Credentials from Password Stores',
-  'T1555.003': 'Credentials from Password Stores: Credentials from Web Browsers',
-  'T1556.006': 'Modify Authentication Process: Multi-Factor Authentication',
-  'T1556.007': 'Modify Authentication Process: Hybrid Identity',
-  'T1558.001': 'Steal or Forge Kerberos Tickets: Golden Ticket',
-  'T1558.002': 'Steal or Forge Kerberos Tickets: Silver Ticket',
-  'T1558.003': 'Steal or Forge Kerberos Tickets: Kerberoasting',
-  'T1558.004': 'Steal or Forge Kerberos Tickets: AS-REP Roasting',
-  'T1560.001': 'Archive Collected Data: Archive via Utility',
-  'T1563.002': 'Remote Service Session Hijacking: RDP Hijacking',
-  'T1564.012': 'Hide Artifacts: File/Path Exclusions',
-  'T1566.001': 'Phishing: Spearphishing Attachment',
-  'T1566.002': 'Phishing: Spearphishing Link',
-  'T1566.003': 'Phishing: Spearphishing via Service',
-  'T1567.002': 'Exfiltration Over Web Service: Exfiltration to Cloud Storage',
-  'T1568.002': 'Dynamic Resolution: Domain Generation Algorithms',
-  'T1569.002': 'System Services: Service Execution',
-  'T1571': 'Non-Standard Port',
-  'T1572': 'Protocol Tunneling',
-  'T1573.002': 'Encrypted Channel: Asymmetric Cryptography',
-  'T1574.001': 'Hijack Execution Flow: DLL',
-  'T1574.008': 'Hijack Execution Flow: Path Interception by Search Order Hijacking',
-  'T1578.002': 'Modify Cloud Compute Infrastructure: Create Cloud Instance',
-  'T1583.001': 'Acquire Infrastructure: Domains',
-  'T1586.002': 'Compromise Accounts: Email Accounts',
-  'T1606.002': 'Forge Web Credentials: SAML Tokens',
-  'T1609': 'Container Administration Command',
-  'T1610': 'Deploy Container',
-  'T1611': 'Escape to Host',
-  'T1613': 'Container and Resource Discovery',
-  'T1619': 'Cloud Storage Object Discovery',
-  'T1621': 'Multi-Factor Authentication Request Generation',
-  'T1684.001': 'Social Engineering: Impersonation',
-  'T1684.002': 'Social Engineering: Email Spoofing',
-  'T1685': 'Disable or Modify Tools',
-  'T1685.001': 'Disable or Modify Tools: Disable or Modify Windows Event Log',
-  'T1685.002': 'Disable or Modify Tools: Disable or Modify Cloud Log',
-  'T1685.005': 'Disable or Modify Tools: Clear Windows Event Logs',
-  'T1686.001': 'Disable or Modify System Firewall: Cloud Firewall',
-  'T1686.003': 'Disable or Modify System Firewall: Windows Host Firewall',
-};
+export const ATTACK: Record<string, string> = Object.fromEntries(
+  DRILL_TECHNIQUES.flatMap((id) => (GENERATED.techniques[id] ? [[id, GENERATED.techniques[id].name]] : [])),
+);
 
 export interface DrillAlert {
   id: string;

@@ -1,12 +1,14 @@
 /* Triage drill validator. Checks the alert data and the scoring logic:
  *   1. every alert is complete and its answer key is internally consistent,
  *   2. every external indicator is fictional (RFC 5737 / RFC 1918 / example.*),
- *   3. scoring, summaries, storage and helpers behave as documented.
+ *   3. scoring, summaries, storage and helpers behave as documented,
+ *   4. every ATT&CK technique ID the drill uses is current in the table
+ *      generated from MITRE's live bundle (npm run sync:attack).
  *
  * Run: npm run validate:drill
  */
 import {
-  ATTACK, CATEGORIES, DRILL_ALERTS, SEVERITIES, VERDICTS, type DrillAlert,
+  ATTACK, ATTACK_TECHNIQUES, ATTACK_VERSION, CATEGORIES, DRILL_ALERTS, DRILL_TECHNIQUES, SEVERITIES, VERDICTS, type DrillAlert,
 } from '../src/drill/alerts';
 import {
   DRILL_KEY, MAX_POINTS, decodeBase64, loadDrill, orderedOptions, recordDrill, resetDrill, scoreAnswer, summarize,
@@ -16,6 +18,15 @@ import { COACH, VERDICT_CONFUSION, coachFor, debrief, modelNote } from '../src/d
 
 let failures = 0;
 function check(ok: unknown, msg: string) { if (!ok) { failures++; console.log('✗ ' + msg); } }
+
+// Fails when a technique ID is unknown to, or revoked in, the generated ATT&CK
+// table. Each distinct problem is reported once, with every place it is used.
+const techniqueUses = new Map<string, string[]>();
+function useTechnique(id: string, where: string) {
+  const list = techniqueUses.get(id) ?? [];
+  if (!list.includes(where)) list.push(where);
+  techniqueUses.set(id, list);
+}
 
 // ---------------- 1. data ----------------
 const ids = new Set<string>();
@@ -34,6 +45,9 @@ for (const a of DRILL_ALERTS) {
   check(a.options.length === 4 && new Set(a.options).size === 4, at + 'needs 4 distinct options');
   check(a.options.includes(a.answer.technique), at + 'answer technique not among options');
   for (const t of [...a.options, ...(a.alsoAccept ?? [])]) check(ATTACK[t], at + `technique ${t} missing from ATTACK catalog`);
+  useTechnique(a.answer.technique, `${a.id} answer`);
+  for (const t of a.options) useTechnique(t, `${a.id} options`);
+  for (const t of a.alsoAccept ?? []) useTechnique(t, `${a.id} alsoAccept`);
   for (const t of a.alsoAccept ?? []) check(a.options.includes(t), at + `alsoAccept ${t} not in options`);
   check(a.evidence.length >= 2 && a.nextStep.length > 20 && a.explain.length > 40, at + 'thin teaching content');
   // benign and false positives get informational/low severity; true positives at least low
@@ -66,6 +80,7 @@ for (const a of DRILL_ALERTS) {
     check(c.verdictWhy.length >= 100 && c.severityWhy.length >= 80, at + 'coach verdictWhy/severityWhy too thin');
     const noCredit = a.options.filter((t) => t !== a.answer.technique && !(a.alsoAccept ?? []).includes(t));
     check(Object.keys(c.whyNot).sort().join() === noCredit.sort().join(), at + `coach.whyNot must cover exactly ${noCredit.join(', ')}`);
+    for (const t of Object.keys(c.whyNot)) useTechnique(t, `${a.id} coach.whyNot`);
     for (const [t, why] of Object.entries(c.whyNot)) check(why.length >= 50, at + `coach.whyNot ${t} is thin`);
     check(c.trap.length >= 80, at + 'coach.trap too thin');
     check(c.pivots.length >= 2 && c.pivots.length <= 4 && c.pivots.every((x) => x.length >= 50), at + 'coach.pivots needs 2-4 substantial pivots');
@@ -91,7 +106,20 @@ DRILL_ALERTS.forEach((a, i) => check(a.id === `td-${String(i + 1).padStart(2, '0
 check(verdictsSeen.size === 3, 'every verdict type should appear');
 check(catsSeen.size === CATEGORIES.length, 'every category should appear');
 for (const d of [1, 2, 3]) check(DRILL_ALERTS.some((a) => a.difficulty === d), `no alerts at difficulty ${d}`);
-for (const k of Object.keys(ATTACK)) check(/^T\d{4}(\.\d{3})?$/.test(k), `bad ATT&CK id ${k}`);
+for (const k of DRILL_TECHNIQUES) check(/^T\d{4}(\.\d{3})?$/.test(k), `bad ATT&CK id ${k}`);
+check(new Set(DRILL_TECHNIQUES).size === DRILL_TECHNIQUES.length, 'DRILL_TECHNIQUES repeats an id');
+
+// every technique ID in use must be current in the generated ATT&CK table
+check(/^\d+\.\d+$/.test(ATTACK_VERSION), `generated ATT&CK table has no version (${ATTACK_VERSION}); run npm run sync:attack`);
+check(Object.keys(ATTACK_TECHNIQUES).length >= 400, 'generated ATT&CK table looks truncated; run npm run sync:attack');
+for (const t of DRILL_TECHNIQUES) useTechnique(t, 'DRILL_TECHNIQUES');
+for (const [id, where] of [...techniqueUses].sort(([x], [y]) => x.localeCompare(y))) {
+  const entry = ATTACK_TECHNIQUES[id];
+  const used = where.length > 6 ? `${where.slice(0, 6).join(', ')} and ${where.length - 6} more` : where.join(', ');
+  if (!entry) check(false, `technique ${id} is not in ATT&CK v${ATTACK_VERSION} (unknown or deprecated). Used by: ${used}`);
+  else if (entry.revoked) check(false, `technique ${id} (${entry.name}) is revoked in ATT&CK v${ATTACK_VERSION}; replace it with ${entry.revoked_by ?? 'its successor (none recorded by MITRE)'}. Used by: ${used}`);
+  else check(ATTACK[id] === entry.name, `technique ${id} is used by the drill but missing from DRILL_TECHNIQUES in src/drill/alerts.ts. Used by: ${used}`);
+}
 
 // the encoded PowerShell in td-01 must decode to what the evidence claims
 const td01 = DRILL_ALERTS.find((a) => a.id === 'td-01')!;
@@ -188,6 +216,7 @@ check(ok, 'blocked storage should not throw');
 console.log(`\n${'='.repeat(60)}`);
 const byV = Object.fromEntries(VERDICTS.map((v) => [v.id, DRILL_ALERTS.filter((a) => a.answer.verdict === v.id).length]));
 const byC = Object.fromEntries(CATEGORIES.map((c) => [c.id, DRILL_ALERTS.filter((a) => a.category === c.id).length]));
+console.log(`ATT&CK Enterprise v${ATTACK_VERSION} · ${techniqueUses.size} technique IDs in use`);
 console.log(`${DRILL_ALERTS.length} drill alerts · ${JSON.stringify(byC)} · ${JSON.stringify(byV)}`);
 console.log(failures ? `${failures} problem(s).` : 'All drill checks passed.');
 process.exit(failures ? 1 : 0);
