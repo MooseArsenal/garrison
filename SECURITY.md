@@ -71,6 +71,23 @@ learner's own browser (`localStorage`).
   from storage.
 - Export creates a file locally through a `blob:` URL; nothing is uploaded.
 
+**Generated practice alerts**
+- Generated alerts are built in the browser from fixed templates and a seed
+  number. No AI and no network are involved, and the only learner input is
+  the seed (digits only, 0 to 4294967295) and a technique chosen from a fixed
+  list.
+- Every generated alert is checked before it is shown: the same per-alert
+  rules as the reviewed set, plus documentation-only values (RFC 5737 IPv4,
+  RFC 3849 IPv6, `example.com` / `.net` / `.org` and `.test` names) and
+  techniques that exist and are current in the ATT&CK table. One that fails
+  is dropped and listed, not shown.
+- They are labelled "Generated, not reviewed by an instructor", carry
+  `gen-` ids, and are never part of the reviewed 105 or of
+  `npm run export:seed`.
+- `npm run generate:drill` writes only to the git-ignored `drill-review/`
+  folder. It accepts no output path, validates its arguments, and refuses to
+  write if git would track that folder.
+
 **ATT&CK data is fetched at build time only**
 - `npm run sync:attack` is run by a maintainer, not by the app. It downloads
   MITRE's Enterprise ATT&CK file over https from `raw.githubusercontent.com`

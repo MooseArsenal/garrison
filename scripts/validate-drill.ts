@@ -15,6 +15,7 @@ import {
   type DrillProgress,
 } from '../src/drill/scoring';
 import { COACH, VERDICT_CONFUSION, coachFor, debrief, modelNote } from '../src/drill/coach';
+import { alertProblems, techniqueUsesOf } from '../src/drill/validate';
 
 let failures = 0;
 function check(ok: unknown, msg: string) { if (!ok) { failures++; console.log('✗ ' + msg); } }
@@ -35,70 +36,11 @@ const catsSeen = new Set<string>();
 for (const a of DRILL_ALERTS) {
   const at = `${a.id}: `;
   check(!ids.has(a.id), at + 'duplicate id'); ids.add(a.id);
-  check(a.title && a.source && a.time, at + 'missing title/source/time');
-  check(a.fields.length >= 3, at + 'needs at least 3 raw fields');
-  check(new Set(a.fields.map(([k]) => k)).size === a.fields.length, at + 'duplicate field name');
-  check(CATEGORIES.some((c) => c.id === a.category), at + 'bad category');
-  check([1, 2, 3].includes(a.difficulty), at + 'bad difficulty');
-  check(VERDICTS.some((v) => v.id === a.answer.verdict), at + 'bad verdict');
-  check(SEVERITIES.includes(a.answer.severity), at + 'bad severity');
-  check(a.options.length === 4 && new Set(a.options).size === 4, at + 'needs 4 distinct options');
-  check(a.options.includes(a.answer.technique), at + 'answer technique not among options');
-  for (const t of [...a.options, ...(a.alsoAccept ?? [])]) check(ATTACK[t], at + `technique ${t} missing from ATTACK catalog`);
-  useTechnique(a.answer.technique, `${a.id} answer`);
-  for (const t of a.options) useTechnique(t, `${a.id} options`);
-  for (const t of a.alsoAccept ?? []) useTechnique(t, `${a.id} alsoAccept`);
-  for (const t of a.alsoAccept ?? []) check(a.options.includes(t), at + `alsoAccept ${t} not in options`);
-  check(a.evidence.length >= 2 && a.nextStep.length > 20 && a.explain.length > 40, at + 'thin teaching content');
-  // benign and false positives get informational/low severity; true positives at least low
-  if (a.answer.verdict !== 'true_positive') check(['informational', 'low'].includes(a.answer.severity), at + 'non-TP should be informational/low');
-  verdictsSeen.add(a.answer.verdict); catsSeen.add(a.category);
-
-  // mentor mode: every alert carries the senior analyst's coaching notes
+  // the per-alert rules live in src/drill/validate.ts, shared with the scenario generator
   const c = coachFor(a);
-  check(c, at + 'no coach notes (src/drill/coach/*.ts)');
-  const coachText: string[] = [];
-  if (c) {
-    const giveaway = /\b(true positive|false positive|benign|malicious)\b/i;
-    const sevWord = new RegExp(`\\b(${SEVERITIES.join('|')})[ -]severity\\b`, 'i');
-    check(c.frame.length >= 80 && c.frame.length <= 600, at + `coach.frame should be 80-600 chars (${c.frame.length})`);
-    check(c.ask.length >= 3 && c.ask.length <= 4, at + 'coach.ask needs 3-4 questions');
-    for (const q of c.ask) check(q.trim().endsWith('?') && q.length >= 30, at + `coach.ask should be real questions: "${q.slice(0, 50)}"`);
-    // shown before the answer: must not hand over the verdict, severity or technique
-    for (const pre of [c.frame, ...c.ask]) {
-      check(!giveaway.test(pre), at + `pre-answer coach text names a verdict: "${pre.slice(0, 60)}"`);
-      check(!sevWord.test(pre), at + `pre-answer coach text names a severity: "${pre.slice(0, 60)}"`);
-      check(!/\bT\d{4}\b/.test(pre), at + `pre-answer coach text names a technique id: "${pre.slice(0, 60)}"`);
-    }
-    const fieldNames = new Set(a.fields.map(([k]) => k));
-    check(c.read.length >= 3 && c.read.length <= 6, at + 'coach.read needs 3-6 fields');
-    for (const [k, v] of c.read) {
-      check(fieldNames.has(k), at + `coach.read field "${k}" is not a field of this alert`);
-      check(v.length >= 40, at + `coach.read note for "${k}" is thin`);
-    }
-    check(new Set(c.read.map(([k]) => k)).size === c.read.length, at + 'coach.read repeats a field');
-    check(c.verdictWhy.length >= 100 && c.severityWhy.length >= 80, at + 'coach verdictWhy/severityWhy too thin');
-    const noCredit = a.options.filter((t) => t !== a.answer.technique && !(a.alsoAccept ?? []).includes(t));
-    check(Object.keys(c.whyNot).sort().join() === noCredit.sort().join(), at + `coach.whyNot must cover exactly ${noCredit.join(', ')}`);
-    for (const t of Object.keys(c.whyNot)) useTechnique(t, `${a.id} coach.whyNot`);
-    for (const [t, why] of Object.entries(c.whyNot)) check(why.length >= 50, at + `coach.whyNot ${t} is thin`);
-    check(c.trap.length >= 80, at + 'coach.trap too thin');
-    check(c.pivots.length >= 2 && c.pivots.length <= 4 && c.pivots.every((x) => x.length >= 50), at + 'coach.pivots needs 2-4 substantial pivots');
-    check(c.habit.length >= 30 && c.habit.length <= 220, at + 'coach.habit should be one sentence (30-220 chars)');
-    coachText.push(c.frame, ...c.ask, ...c.read.map(([, v]) => v), c.verdictWhy, c.severityWhy, ...Object.values(c.whyNot), c.trap, ...c.pivots, c.habit);
-  }
-
-  // fictional indicators only
-  const text = [...a.fields.flat(), ...(a.context ?? []), ...a.evidence, a.nextStep, a.explain, ...coachText].join(' ');
-  for (const ip of text.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g) ?? []) {
-    const ok = /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
-      /^192\.0\.2\./.test(ip) || /^198\.51\.100\./.test(ip) || /^203\.0\.113\./.test(ip) || /^(127\.0\.0\.1|0\.0\.0\.0)$/.test(ip);
-    check(ok, at + `IP ${ip} is not RFC 1918 / RFC 5737`);
-  }
-  for (const host of text.match(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|app|live|ru|cn|xyz|info)\b/gi) ?? []) {
-    const ok = /(^|\.)example\.(com|net|org)$/i.test(host) || /(^|\.)kestreldynamics\.com$/i.test(host) || /(^|\.)worksuite-mail\.net$/i.test(host);
-    check(ok, at + `domain ${host} is not fictional`);
-  }
+  for (const problem of alertProblems(a, c)) check(false, problem);
+  for (const [t, where] of techniqueUsesOf(a, c)) useTechnique(t, where);
+  verdictsSeen.add(a.answer.verdict); catsSeen.add(a.category);
 }
 for (const id of Object.keys(COACH)) check(ids.has(id), `coach notes for unknown alert ${id}`);
 check(DRILL_ALERTS.length >= 100, `expected at least 100 alerts, found ${DRILL_ALERTS.length}`);

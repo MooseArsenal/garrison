@@ -617,3 +617,9 @@ fieldset:disabled .drill-opt, fieldset:disabled .drill-pill { cursor: default; }
 .prog-queue li { margin-bottom: 5px; line-height: 1.4; }
 .prog-scroll { max-height: 420px; overflow: auto; }
 @media (max-width: 900px) { .prog-kpis { grid-template-columns: repeat(2, 1fr); } }
+
+/* ── Generated practice (not reviewed by an instructor) ── */
+.deck-banner.gen { background: var(--wash-med); border-color: var(--edge-med); border-left: 3px solid var(--sev-med); }
+.deck-banner.gen details { margin-top: 6px; }
+.deck-banner.gen ul { margin: 6px 0 0; padding-left: 18px; }
+.gen-flag { color: var(--amber); font-weight: 600; }

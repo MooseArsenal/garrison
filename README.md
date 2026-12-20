@@ -137,6 +137,27 @@ A **weak spot** is any of those areas with at least two attempts whose average o
 
 Your data stays yours. The history lives only in this browser's `localStorage` under `garrison-drill-history-v1`, capped at the latest 2,000 results. A result is an alert id, its technique, pack and difficulty, your scores and a timestamp: no name and none of your note text. Whatever is read back is validated field by field, and anything that does not pass (or is from another version) is discarded rather than trusted. **Export as JSON** saves a file to your own computer; **Import from JSON** accepts only that format, refuses files over 1 MB before reading them, rejects the whole file if a single result is malformed, and then asks whether to add to or replace what is stored. **Reset progress history** clears it. `npm run test:progress` covers the validation, the caps, export/import and the queue weighting.
 
+### Generated practice: new alerts from a seed
+
+The 105 reviewed alerts can be learned by heart. The **Generated practice** tab deals fresh ones built by a script from templates and a seed number. There is no AI and no network involved, and the same seed always deals exactly the same alerts, so a set can be repeated or shared by quoting its seed.
+
+Every generated alert is labelled **"Generated, not reviewed by an instructor"**, in the banner above the set and on the alert itself. That label is the honest position: the templates were written by hand, but nobody has read the particular alert in front of you.
+
+- **Templates.** Eight ATT&CK techniques so far: T1053.005 scheduled task, T1136.001 local account, T1110.003 password spraying, T1078.004 cloud accounts, T1114.003 email forwarding rule, T1566.002 spearphishing link, T1046 network service discovery and T1071.004 DNS. Each has a real-attack variant and a benign look-alike (an approved change, a sanctioned exercise, or a rule firing on something else entirely), so the same technique turns up as a true positive and as a false alarm and the title alone never settles it.
+- **What varies.** Hosts, users, departments, times, counts, addresses, domains, process and task names, ticket numbers and the order of the answer options.
+- **Only reserved values.** Hosts are under `.test`, domains under `example.com` / `.net` / `.org`, IPv4 addresses come from the RFC 5737 documentation ranges and IPv6 from the RFC 3849 prefix `2001:db8::/32`, and every account is an obvious demo account (`demo.*`, `adm.demo.*`, `svc_demo_*`). Command lines are kept tame; nothing generated is a working attack.
+- **Same checks as the written alerts.** The per-alert rules `npm run validate:drill` applies were moved into one shared module (`src/drill/validate.ts`) and the generator runs every alert through them, plus stricter ones: the technique and all four options must exist and be current in `src/drill/attack.generated.json`, addresses must be documentation addresses (private ranges are refused too), names must be reserved names, the answer key must score 100 against itself and the note rubric must be reachable from the alert's own data. An alert that fails is **rejected and reported**, never shown: the in-app banner lists it and the command prints it.
+- **Kept apart from the reviewed set.** Generated alerts have ids `gen-SEED-N`, live in their own pack, are never part of the 105, and are never written by `npm run export:seed`. Results count in the Progress view under "Generated practice"; they do not change the 105-alert score or the Weak areas tab, and the practice queue never draws from them.
+
+For authors, the same generator writes a batch to review:
+
+```bash
+npm run generate:drill -- --seed 7 --count 12                      # all templates
+npm run generate:drill -- --seed 7 --count 6 --technique T1046     # one technique
+```
+
+The batch (alerts, coaching notes and any rejections with reasons) goes to `drill-review/`, which is git-ignored; the command takes no output path and refuses to write if git would track that folder. It exits 1 if anything was rejected. A technique that is not in the ATT&CK table, is revoked, or has no template yet is refused with a message saying which. Promoting an alert into a real pack is a manual step after a person has read it. `npm run test:generator` checks determinism, validates 2,400 generated alerts, confirms each technique appears with both outcomes, proves that deliberately broken templates are rejected with the right reason, and confirms nothing generated reaches the seed export.
+
 ---
 
 ## Assign & grade (for teachers)
@@ -224,6 +245,9 @@ src/
   drill/             triage drill alerts (alerts.ts + pack-*.ts), scoring (scoring.ts)
                      the analyst-note rubric grader (noteGrade.ts) and the
                      progress history, weak spots and practice queue (history.ts)
+                     the per-alert checks shared by validator and generator (validate.ts)
+  drill/generator/   templates and sample values for generated practice alerts;
+                     drill/pack-generated.ts builds and checks them from a seed
   drill/coach/       per-alert senior-analyst coaching notes for mentor mode
   ai/                optional live mentor (Claude API, learner-supplied key)
   ui/                React app: the tool consoles, work panel, briefing, debrief
@@ -234,6 +258,8 @@ scripts/
   validate-drill.ts  checks the drill's answer keys, indicators and scoring
   test-grading.ts    unit tests for the analyst-note grader
   test-progress.ts   unit tests for progress tracking, import validation and the queue
+  test-generator.ts  unit tests for the scenario generator and the shared alert checks
+  generate-drill.ts  writes a generated batch to drill-review/ for a person to review
 ```
 
 Scenarios are **data**. Each one patches a copy of the world and declares, as matchers over the action log, what a good analyst checks, does, and must not do. Adding a scenario is adding one object — see [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md).
