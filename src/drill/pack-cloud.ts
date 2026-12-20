@@ -1,0 +1,178 @@
+// Triage drill pack: Cloud & Kubernetes (td-106 .. td-111).
+//
+// AWS and Kubernetes detections in Kestrel Dynamics' kd-prod account and its
+// kd-prod-eks cluster. External infrastructure uses documentation ranges and
+// example.* names only; account and key ids are invented.
+
+import type { DrillAlert } from './alerts';
+
+export const CLOUD_ALERTS: DrillAlert[] = [
+  {
+    id: 'td-106',
+    title: 'Instance role credentials used from outside AWS',
+    source: 'AWS GuardDuty · InstanceCredentialExfiltration.OutsideAWS',
+    category: 'cloud', difficulty: 1, time: '2026-11-20 02:14:33',
+    fields: [
+      ['resource', 'i-0a1b2c3d4e5f67890 (kd-prod-web-03) · instance role kd-prod-web-role'],
+      ['principal', 'assumed-role/kd-prod-web-role/i-0a1b2c3d4e5f67890 · accessKeyId ASIA4KD7EXAMPLEW3B2'],
+      ['sourceIPAddress', '203.0.113.19'],
+      ['calls', 'GetCallerIdentity 02:09 · ListBuckets 02:10 · ListSecrets 02:11 · GetSecretValue prod/web/session-signing 02:14'],
+      ['userAgent', 'aws-cli/2.15.30 Python/3.11.8 Linux/6.6.15'],
+      ['errorCode', 'none on all four calls'],
+    ],
+    context: [
+      'kd-prod-web-03 has the private address 10.40.8.23 and reaches AWS APIs through a VPC endpoint. Its role\'s calls have never come from a public address.',
+      'Web application firewall log 02:06: GET /export?url=(instance metadata service)/latest/meta-data/iam/security-credentials/kd-prod-web-role from 203.0.113.19, response 200.',
+      'The instance still allows version 1 of the metadata service (no session token required).',
+    ],
+    answer: { verdict: 'true_positive', severity: 'high', technique: 'T1552.005' },
+    options: ['T1552.005', 'T1078.004', 'T1528', 'T1550.001'],
+    evidence: [
+      'Temporary credentials issued to one instance were used from a public address. An instance role\'s credentials should only ever be used by that instance.',
+      'Three minutes earlier the same address made the web app fetch the metadata service path that returns those credentials, and got a 200.',
+      'The calls then follow the stolen-key pattern, ending in a successful read of a production secret.',
+    ],
+    nextStep: 'Escalate now: have the account owner revoke active sessions for kd-prod-web-role and rotate prod/web/session-signing, then get the /export endpoint blocked at the web application firewall.',
+    explain: 'Every cloud instance can ask its metadata service for the temporary credentials of its role. A server-side request forgery flaw lets an outsider make the instance ask on their behalf, and the reply contains the keys. Taking credentials from the metadata service is T1552.005. Using them afterwards is T1078.004, but the detection is about where they came from. Requiring version 2 of the metadata service would have stopped this request.',
+  },
+  {
+    id: 'td-107',
+    title: 'Interactive shell opened in a production pod',
+    source: 'Kubernetes audit log · kd-prod-eks · create pods/exec',
+    category: 'cloud', difficulty: 2, time: '2026-11-21 14:52:10',
+    fields: [
+      ['user.username', 'mreyes@kestreldynamics.com (single sign-on, group platform-oncall)'],
+      ['sourceIPs', '10.10.20.36'],
+      ['objectRef', 'namespace prod-erp · pod erp-api-6d9f7c-x2lqp · subresource exec'],
+      ['command', '/bin/sh -c "ls -la /var/cache/erp && df -h"'],
+      ['responseStatus.code', '101 (Switching Protocols)'],
+      ['userAgent', 'kubectl/v1.29.3 (windows/amd64)'],
+    ],
+    context: [
+      'Incident INC458077 (P2, erp-api returning 500s, disk cache full) was opened at 14:31 and is assigned to mreyes, who is on call for the platform this week.',
+      '10.10.20.36 is mreyes\'s workstation DEN-WS-2036. The pod spec is unprivileged with no host mounts.',
+      'The session lasted 94 seconds. No other exec sessions by this user today.',
+    ],
+    answer: { verdict: 'benign_true_positive', severity: 'low', technique: 'T1609' },
+    options: ['T1609', 'T1611', 'T1610', 'T1613'],
+    evidence: [
+      'A named on-call engineer, signed in through single sign-on from their own workstation, with an open incident for exactly this service.',
+      'The commands look at a cache directory and disk space, which is what the incident is about.',
+      'The pod is unprivileged with no host access, and the session was short.',
+    ],
+    nextStep: 'Link INC458077 on the alert, close as benign true positive, and ask whether exec by platform-oncall with an open incident can be annotated automatically.',
+    explain: 'Running a command in a container through the cluster\'s management interface is T1609, and that is exactly what happened, so the rule was right. What makes it acceptable is who, from where, and why: a named on-call engineer with a matching incident. The same event from a service account, from a pod address, or against a privileged pod would be a very different alert.',
+  },
+  {
+    id: 'td-108',
+    title: 'Service account bound to cluster-admin',
+    source: 'Kubernetes audit log · kd-prod-eks · create clusterrolebindings',
+    category: 'cloud', difficulty: 2, time: '2026-11-22 23:41:07',
+    fields: [
+      ['user.username', 'system:serviceaccount:monitoring:metrics-agent'],
+      ['sourceIPs', '10.40.14.61'],
+      ['objectRef', 'clusterrolebindings · name metrics-agent-view'],
+      ['requestObject', 'roleRef: ClusterRole cluster-admin · subjects: ServiceAccount monitoring/metrics-agent'],
+      ['responseStatus.code', '201 (Created)'],
+      ['userAgent', 'curl/8.5.0'],
+    ],
+    context: [
+      'metrics-agent normally reads pod and node metrics. Its role was widened last month to "manage RBAC for dashboards" and can create bindings.',
+      '10.40.14.61 is the metrics-agent pod itself. Its image was updated two days ago to a tag pulled from a public registry.',
+      'No change ticket. The platform team deploys RBAC through the GitOps pipeline, never with curl.',
+    ],
+    answer: { verdict: 'true_positive', severity: 'high', technique: 'T1098.006' },
+    options: ['T1098.006', 'T1098.003', 'T1136.003', 'T1078.004'],
+    evidence: [
+      'A service account granted itself the most powerful role in the cluster. The binding is named "view" and gives cluster-admin.',
+      'The call came from inside the agent\'s own pod using curl, not from the pipeline that manages RBAC.',
+      'The agent was able to do it because it had been given permission to create bindings, and its image recently changed.',
+    ],
+    nextStep: 'Escalate to Tier 2, have the platform team delete the binding and rotate the metrics-agent token, and pull the audit log for everything that account did after 23:41.',
+    explain: 'Adding a role binding to gain or keep privileges in a cluster is T1098.006. Permission to create bindings is permission to become cluster-admin, which is why it should almost never be given to a workload. The misleading name is deliberate. T1098.003 is the same idea in a cloud tenant rather than a cluster.',
+  },
+  {
+    id: 'td-109',
+    title: 'Possible cryptominer: pod pinned at CPU limit and restarting',
+    source: 'Cluster runtime monitor · sustained CPU with restart loop',
+    category: 'cloud', difficulty: 2, time: '2026-11-24 09:18:44',
+    fields: [
+      ['pod', 'prod-erp/report-worker-5c8b9d-k7m2p'],
+      ['image', 'registry.kestrel.local/erp/report-worker:2.14.0 (signed, digest matches the release pipeline)'],
+      ['cpu', '100% of limit (500m) for 11 min'],
+      ['restarts', '9 in 40 min · state CrashLoopBackOff'],
+      ['lastState', 'Terminated · reason OOMKilled · exit code 137 · memory limit 256Mi'],
+      ['network', 'outbound: erp-db.prod-erp (5432), kd-report-archive bucket via VPC endpoint. No other destinations.'],
+    ],
+    context: [
+      'report-worker 2.14.0 was released at 08:35 through the normal pipeline (change CHG-2461). The previous version ran with a 512Mi memory limit; the new manifest says 256Mi.',
+      'Month-end reports started generating at 08:40.',
+      'Process list from the last run: one java process, started by the image entrypoint.',
+    ],
+    answer: { verdict: 'false_positive', severity: 'informational', technique: 'T1496.001' },
+    options: ['T1496.001', 'T1610', 'T1525', 'T1204.003'],
+    evidence: [
+      'The image is Kestrel\'s own, signed, and matches the release pipeline. Nothing was swapped.',
+      'The pod is being killed for exceeding a memory limit that was halved in this morning\'s release, then restarting and working hard again. That explains both the CPU and the restarts.',
+      'It talks only to its own database and archive bucket. A miner needs a pool to talk to.',
+    ],
+    nextStep: 'Close as false positive, send the OOMKilled detail and the halved memory limit to the ERP team on CHG-2461, and ask detection engineering to exclude pods whose last state is OOMKilled.',
+    explain: 'The rule looks for compute hijacking (T1496.001) by its symptom, sustained CPU. Here the symptom has an ordinary cause: a workload that runs out of memory, is killed with exit code 137, and restarts into the same job. Check the image, the last termination reason and the network destinations before calling a busy pod a miner. A crashing pod belongs to its owning team, not to the SOC.',
+  },
+  {
+    id: 'td-110',
+    title: 'Database volume snapshot shared with an unknown account',
+    source: 'AWS CloudTrail · ModifySnapshotAttribute',
+    category: 'cloud', difficulty: 3, time: '2026-11-25 04:02:51',
+    fields: [
+      ['userIdentity', 'assumed-role/kd-backup-operator/nightly · sourceIdentity none'],
+      ['sourceIPAddress', '203.0.113.201'],
+      ['03:58 CreateSnapshot', 'volume vol-0f3e2d1c4b5a69788 (erp-db-prod data) → snap-0b7a6c5d4e3f21909'],
+      ['04:02 ModifySnapshotAttribute', 'snap-0b7a6c5d4e3f21909 · createVolumePermission add userId 550193847266'],
+      ['errorCode', 'none'],
+      ['userAgent', 'Boto3/1.34.51'],
+    ],
+    context: [
+      'Kestrel owns three accounts: 418273950261 (kd-prod), 418273950262 (kd-dev) and 418273950263 (kd-backup). 550193847266 is not one of them and is not a listed vendor.',
+      'The backup job assumes kd-backup-operator nightly at 01:00 from the NAT 198.51.100.40 and copies snapshots only to kd-backup. Tonight\'s run finished at 01:22.',
+      'The volume is unencrypted (legacy).',
+    ],
+    answer: { verdict: 'true_positive', severity: 'critical', technique: 'T1537' },
+    options: ['T1537', 'T1578.001', 'T1530', 'T1567.002'],
+    evidence: [
+      'A fresh snapshot of the production database disk was shared with an account Kestrel does not own. That account can now copy the whole disk.',
+      'The role is the backup operator\'s, but the session came from a public address three hours after the real job finished from the NAT.',
+      'The volume is unencrypted, so nothing stands between the other account and the data.',
+    ],
+    nextStep: 'Escalate to CIRT immediately: remove the share permission and revoke kd-backup-operator sessions now, preserve the CloudTrail events, and treat the ERP database as disclosed.',
+    explain: 'Sharing a snapshot with another account moves data without a single byte crossing the network perimeter: the copy happens inside the provider. That is T1537. Creating the snapshot is T1578.001, a step on the way. It is critical rather than high because the whole production database is exposed in one call and cannot be recalled once copied. Encrypting volumes with a key the other account cannot use would have made the share useless.',
+  },
+  {
+    id: 'td-111',
+    title: 'Burst of Describe and List calls across every region',
+    source: 'AWS CloudTrail · Enumeration volume anomaly',
+    category: 'cloud', difficulty: 3, time: '2026-11-26 06:00:19',
+    fields: [
+      ['userIdentity', 'assumed-role/kd-security-audit/posture-scan-2026-11-26'],
+      ['sourceIPAddress', '198.51.100.40'],
+      ['calls', '4,812 in 9 min · DescribeInstances, DescribeSecurityGroups, ListBuckets, GetBucketPolicy, ListUsers, ListRoles, GetAccountAuthorizationDetails'],
+      ['regions', 'all 17 enabled regions, including 14 Kestrel has no resources in'],
+      ['errorCode', 'none · 0 write calls'],
+      ['userAgent', 'kestrel-posture-scanner/3.2 Boto3/1.34.51'],
+    ],
+    context: [
+      'kd-security-audit has the provider\'s read-only SecurityAudit policy and can be assumed only by the posture scanner\'s runner.',
+      'The scanner is scheduled for 06:00 every Thursday (change CHG-2198, owner agrant). 2026-11-26 is a Thursday.',
+      'The same pattern appears at 06:00 on each of the last six Thursdays.',
+    ],
+    answer: { verdict: 'benign_true_positive', severity: 'informational', technique: 'T1580' },
+    options: ['T1580', 'T1087.004', 'T1619', 'T1613'],
+    evidence: [
+      'It is the security team\'s own posture scanner: the audit role, from the NAT, with the scanner\'s user agent and a dated session name.',
+      'It runs on the documented schedule and has done the same thing six weeks running.',
+      'Thousands of reads and not one write. The role cannot change anything.',
+    ],
+    nextStep: 'Close as benign true positive with CHG-2198 linked, and ask detection engineering to allow this role from the NAT inside the Thursday window only.',
+    explain: 'Enumerating instances, networks, storage and identities across an account is T1580, and a posture scanner does precisely that, so the detection is correct. It is acceptable because the identity, source, schedule and read-only scope all match a documented job. Keep the exception narrow: the same role from another address, at another time, or making a write call should still alert.',
+  },
+];

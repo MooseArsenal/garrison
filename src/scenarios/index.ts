@@ -15,12 +15,15 @@ import { SOC2_SCENARIOS_C } from './soc2c';
 import { CIRT_SCENARIOS } from './cirt';
 import { CIRT_SCENARIOS_B } from './cirtb';
 import { CIRT_SCENARIOS_C } from './cirtc';
+import { CLOUD_SCENARIOS } from './cloud';
+
+const cloud = (tier: Tier): Scenario[] => CLOUD_SCENARIOS.filter((s) => s.tier === tier);
 
 const SD1_ALL = [...SD1_SCENARIOS, ...SD1_SCENARIOS_B, ...SD1_SCENARIOS_C];
-const SD2_ALL = [...SD2_SCENARIOS, ...SD2_SCENARIOS_B, ...SD2_SCENARIOS_C];
-const SOC1_ALL = [...SOC1_SCENARIOS, ...SOC1_SCENARIOS_B, ...SOC1_SCENARIOS_C];
-const SOC2_ALL = [...SOC2_SCENARIOS, ...SOC2_SCENARIOS_B, ...SOC2_SCENARIOS_C];
-const CIRT_ALL = [...CIRT_SCENARIOS, ...CIRT_SCENARIOS_B, ...CIRT_SCENARIOS_C];
+const SD2_ALL = [...SD2_SCENARIOS, ...SD2_SCENARIOS_B, ...SD2_SCENARIOS_C, ...cloud('sd2')];
+const SOC1_ALL = [...SOC1_SCENARIOS, ...SOC1_SCENARIOS_B, ...SOC1_SCENARIOS_C, ...cloud('soc1')];
+const SOC2_ALL = [...SOC2_SCENARIOS, ...SOC2_SCENARIOS_B, ...SOC2_SCENARIOS_C, ...cloud('soc2')];
+const CIRT_ALL = [...CIRT_SCENARIOS, ...CIRT_SCENARIOS_B, ...CIRT_SCENARIOS_C, ...cloud('cirt')];
 
 export const ALL_SCENARIOS: Scenario[] = [
   ...SD1_ALL, ...SD2_ALL, ...SOC1_ALL, ...SOC2_ALL, ...CIRT_ALL,

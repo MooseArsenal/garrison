@@ -9,7 +9,7 @@
 // Generated alerts are practice material that NO INSTRUCTOR HAS REVIEWED. They
 // are kept apart from the reviewed set on purpose:
 //   - they are never part of DRILL_ALERTS, so `npm run export:seed` and the
-//     105-alert validator never see them;
+//     111-alert validator never see them;
 //   - their ids are gen-SEED-N, never td-NN;
 //   - every one must pass the same per-alert checks as a hand-written alert
 //     (src/drill/validate.ts) plus stricter ones for documentation-only

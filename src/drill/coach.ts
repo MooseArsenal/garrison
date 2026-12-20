@@ -17,6 +17,7 @@ import { COACH_ENDPOINT } from './coach/endpoint';
 import { COACH_NETWORK } from './coach/network';
 import { COACH_EMAIL } from './coach/email';
 import { COACH_IDENTITY } from './coach/identity';
+import { COACH_CLOUD } from './coach/cloud';
 
 export interface Coach {
   /** How the senior frames the alert: what kind of detection this is and the
@@ -44,7 +45,7 @@ export interface Coach {
 }
 
 export const COACH: Record<string, Coach> = {
-  ...COACH_CORE, ...COACH_ENDPOINT, ...COACH_NETWORK, ...COACH_EMAIL, ...COACH_IDENTITY,
+  ...COACH_CORE, ...COACH_ENDPOINT, ...COACH_NETWORK, ...COACH_EMAIL, ...COACH_IDENTITY, ...COACH_CLOUD,
 };
 
 /** Coaching notes for alerts that are not in the written set: the scenario

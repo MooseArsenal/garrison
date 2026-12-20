@@ -162,13 +162,13 @@ for (const [name, alert, coach, expect] of mutations) check(alertProblems(alert,
 check(generatedProblems(base, baseCoach).some((p) => /gen-SEED-N/.test(p)), 'a written alert is not a valid generated alert (id)');
 
 // ---------------- generated alerts never reach the seed export ----------------
-check(DRILL_ALERTS.length === 105 && DRILL_ALERTS.every((x) => /^td-\d+$/.test(x.id)), 'the reviewed set is still exactly the 105 td- alerts');
+check(DRILL_ALERTS.length === 111 && DRILL_ALERTS.every((x) => /^td-\d+$/.test(x.id)), 'the reviewed set is still exactly the 111 td- alerts');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'garrison-seed-')), 'seed.json');
 execFileSync(process.execPath, ['--import', 'tsx', 'scripts/export-drill-seed.ts', tmp], { stdio: 'pipe' });
 const exported = fs.readFileSync(tmp, 'utf8');
 fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
 const seedDoc = JSON.parse(exported);
-check(seedDoc.fixtures.length === 105 && seedDoc.fixtures.every((f: { id: string }) => /^gar-\d+$/.test(f.id)), 'export:seed still writes 105 gar- fixtures');
+check(seedDoc.fixtures.length === 111 && seedDoc.fixtures.every((f: { id: string }) => /^gar-\d+$/.test(f.id)), 'export:seed still writes 111 gar- fixtures');
 check(!/"gen-\d|kestrel\.test|demo\.[a-z]+@|svc_demo_/.test(exported), 'nothing from the generator appears in the seed export');
 
 console.log(`\n${'='.repeat(60)}`);

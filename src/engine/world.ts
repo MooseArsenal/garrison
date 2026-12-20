@@ -642,6 +642,62 @@ Mailbox over quota: the user cannot send or receive. Have them archive; do not r
 Lost or stolen device: this is a SECURITY incident first: escalate to SOC (they will wipe/disable), then handle replacement.
 Remote users: ship from stock with a prepaid return label for the old device; log the tracking number in the ticket.`,
   },
+  {
+    id: 'KB-0022', title: 'Cloud: exposed or leaked credentials', tags: ['cloud', 'aws', 'access key', 'secret', 'github', 'credential', 'security'],
+    body: `A cloud access key, token or password that has been anywhere public (a code repository, a paste, a chat channel with guests, a screenshot) is COMPROMISED from that moment. Deleting the file or the message does not change that: repositories keep history and automated harvesters copy public commits within minutes.
+
+Service Desk:
+  - Thank the reporter. People who are blamed stop reporting.
+  - Collect: the key ID (AWS key IDs start with AKIA or ASIA), which account or job it belongs to, where it was exposed, and from when until when.
+  - NEVER ask for, accept or paste the secret itself into a ticket or chat. The key ID is enough to search the logs.
+  - Check the cloud logs for the key ID (index=cloud). Calls from any address other than the Kestrel NAT 198.51.100.40 mean it is already in use by someone else.
+  - This is a confirmed security incident: P1, escalate to Security (SOC) with the above. Do not close on "the file was deleted".
+  - Ask the reporter to leave the repository as it is until Security has looked.
+
+Security:
+  - Deactivate the key in the account first, then issue a replacement. Rotation is not complete until the old key is deactivated.
+  - Review everything the key did from the first moment of exposure, not from when it was reported.`,
+  },
+  {
+    id: 'KB-0023', title: 'SOC playbook: cloud audit logs, stolen keys and role assumption', tags: ['soc', 'cloud', 'aws', 'cloudtrail', 'iam', 'assumerole', 'playbook'],
+    body: `Reading a CloudTrail event. Five things, every time:
+  - WHO: userIdentity. An IAM user (long-lived access key, AKIA...) or an assumed role (temporary, ASIA...). For a role, sourceIdentity or the session name says who is behind it.
+  - WHERE FROM: sourceIPAddress and userAgent. Kestrel's build runners and scheduled jobs always call from the NAT 198.51.100.40.
+  - WHAT: eventName. Get/List/Describe read; Create/Put/Attach/Update/Delete/Stop change something.
+  - ON WHAT: requestParameters.
+  - DID IT WORK: errorCode. AccessDenied means the attempt failed. No errorCode means it succeeded.
+
+The usual order of a stolen key: GetCallerIdentity (who am I) -> List/Describe (look around) -> StopLogging / DeleteTrail (blind the defenders) -> CreateUser / CreateAccessKey / AttachUserPolicy (make access permanent) -> data.
+
+Role assumption takes TWO yeses: the caller's own policy must allow sts:AssumeRole on the role, AND the role's trust policy must name the caller. In a chain (A assumes B, B assumes C) walk backwards until the caller is a person. sourceIdentity is set at sign-in and survives every hop.
+
+Containment lives in the account, not at the firewall. API calls go from the internet straight to the provider, so a perimeter block does nothing.
+  - IAM user key: deactivate the key.
+  - Role session: revoke active sessions for the role. A password reset does not end sessions already issued.
+  - Always look for what outlives the stolen credential: new users, new access keys, new policies, changed trust policies, secrets that were read.
+Authority: SOC I and II record scope and escalate. Deactivating keys, revoking role sessions and editing policies are CIRT actions with the account owner.`,
+  },
+  {
+    id: 'KB-0024', title: 'Kubernetes for responders', tags: ['kubernetes', 'k8s', 'container', 'pod', 'cloud', 'cirt', 'playbook'],
+    body: `Vocabulary: a POD runs one or more containers on a NODE (a server). A SERVICE ACCOUNT is a pod's identity; its token is a file mounted in the pod, and anything that can read that file can act as the account. RBAC decides what an account may do.
+
+Pod settings that remove the wall between a container and its node:
+  - privileged: true  -> all capabilities and device access
+  - hostPID / hostNetwork / hostIPC  -> shares the node's processes / network / IPC
+  - hostPath volume  -> mounts the node's filesystem ("/" is all of it)
+A pod with these is the node. "nsenter --target 1" from such a pod is a root shell on the node.
+
+What a node can reach: the secrets and tokens of every pod scheduled on it, and the node's own cloud identity. Temporary credentials for that identity are available from the instance metadata service to anything running on the node. If those credentials appear in CloudTrail from an address outside the provider, they were stolen.
+
+A crashing pod is usually not an attack: CrashLoopBackOff and OOMKilled are application or configuration faults and belong to the owning team. A pod nobody recognises, an image from a registry that is not ours, or a workload created by an account that never creates workloads is a security event.
+
+Response order:
+  1. Preserve. Do not delete pods or rebuild nodes first: that is the evidence. Cordon the node and snapshot it.
+  2. Contain cloud credentials (revoke the node role's sessions). They work from anywhere.
+  3. Rotate the service account token used for entry and every secret the node could read.
+  4. Then remove the workloads.
+  5. Fix the cause: pod security enforcement on the namespace, no cluster token for untrusted builds, least privilege on the node role.`,
+  },
 ];
 
 // ----------------------------------------------------------------------------
