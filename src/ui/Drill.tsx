@@ -10,6 +10,8 @@ import {
 import { VERDICT_CONFUSION, coachFor, loadMentorMode, saveMentorMode } from '../drill/coach';
 import { Diff, Modal, ThemeToggle, scoreColor, useToast } from './common';
 import { MentorBefore, MentorDebrief } from './Mentor';
+import { NoteGradePanel } from './NoteGrade';
+import { MAX_NOTE_CHARS } from '../drill/noteGrade';
 
 const VERDICT_LABEL = Object.fromEntries(VERDICTS.map((v) => [v.id, v.label])) as Record<DrillVerdict, string>;
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<DrillCategory, string>;
@@ -224,8 +226,11 @@ function AlertWork({ alert, number, saved, mentor, onSubmit, onPrev, onNext }: {
           ))}
         </fieldset>
 
-        <label className="drill-label" htmlFor="drill-notes">Your notes (optional)</label>
-        <textarea id="drill-notes" rows={3} value={notes} disabled={revealed} placeholder="What made you decide? What would you check next?" onChange={(e) => setNotes(e.target.value)} />
+        <label className="drill-label" htmlFor="drill-notes">Analyst note (optional, graded when you submit)</label>
+        <textarea id="drill-notes" rows={5} value={notes} disabled={revealed} maxLength={MAX_NOTE_CHARS}
+          placeholder="Write the note you would leave on the ticket: what happened, the evidence (quote the values), your verdict and severity, what you did, and whether you escalated it and to whom."
+          onChange={(e) => setNotes(e.target.value.slice(0, MAX_NOTE_CHARS))} />
+        {!revealed && <div className="tiny dim">{notes.trim() ? `${notes.trim().split(/\s+/).length} words · aim for 25 to 200` : 'Leave it empty for a quick-fire run. A note is scored against a rubric, with the reason for every point.'}</div>}
 
         {!revealed && (
           <div className="between" style={{ marginTop: 12 }}>
@@ -244,6 +249,7 @@ function AlertWork({ alert, number, saved, mentor, onSubmit, onPrev, onNext }: {
                 <div>{result.techniqueOk ? '✓' : '✗'} Technique {result.technique}/30{!result.techniqueOk && <> · answer: <b className="mono">{alert.answer.technique}</b></>}</div>
               </div>
             </div>
+            <NoteGradePanel alert={alert} answer={{ verdict: verdict as DrillVerdict, severity: severity as DrillSeverity, technique, notes: notes.trim() || undefined }} score={result.total} />
             {mentor
               ? <MentorDebrief alert={alert} answer={{ verdict: verdict as DrillVerdict, severity: severity as DrillSeverity, technique, notes: notes.trim() || undefined }} score={result.total} />
               : (<>

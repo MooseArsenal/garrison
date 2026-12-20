@@ -28,6 +28,8 @@ jobs:
         run: npm run validate
       - name: Validate triage drill (includes the ATT&CK technique check)
         run: npm run validate:drill
+      - name: Report grader unit tests
+        run: npm run test:grading
       - name: Generate the drill sample export
         run: npm run export:seed
       - name: Production build

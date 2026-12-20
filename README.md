@@ -103,6 +103,27 @@ All of that is written content shipped with the app and works offline: every one
 
 **Ask the senior (optional, live, off by default).** The standard build makes no network requests at all: the live chat is not compiled in and the Content-Security-Policy says `connect-src 'none'`. To add it, build (or run the dev server) with `VITE_GARRISON_AI=on` (`1` and `true` also work; see `.env.example`). Then, if you want to ask free-form questions ("what does LogonType 3 mean?", "review my notes"), paste your own Claude API key into the mentor panel. Garrison has no server, so the question goes from your browser straight to `api.anthropic.com`. What is sent: the alert, your questions, and — only after you have submitted — the answer key, your answer and your notes. Before you submit the answer key is not in the prompt at all, so the mentor cannot give it away. The key is held in memory (optionally `sessionStorage` until the tab closes); it is never written to `localStorage`, share links, assignments or exported progress. Use a key with a spend limit, and not on a shared computer. The default model is `claude-opus-5-5`; the panel offers Sonnet and Haiku as cheaper choices. With the flag on, the only change to the policy is `connect-src https://api.anthropic.com`.
 
+### Report grading: the analyst note
+
+Making the call is half the job; the other half is the note the next analyst reads. Before you submit an alert you can write the note you would leave on the ticket, and it is scored out of 100 against a rubric:
+
+| Element | Points | What earns it |
+|---------|:------:|---------------|
+| **What happened** | 20 | One sentence naming the activity the detection saw (or the ATT&CK ID) |
+| **Evidence cited** | 30 | Specific values from the alert's own fields: the address, host, account, file name, access mask, ticket number. About three, at least one from a field that decides the call |
+| **Verdict and severity** | 15 | The verdict in words (11) and the severity after triage (4) |
+| **Action taken** | 15 | What you did: contain, block, reset, purge, close, ask for tuning… matched to what this alert calls for |
+| **Escalation** | 10 | Whether it was escalated and to whom, or that it was closed without escalation |
+| **Clarity and brevity** | 10 | 25 to 200 words, separate statements, no run-on sentence |
+
+Every line comes back with its reason ("You cited client_ip (198.51.100.23)", "You did not state the verdict"), followed by a model note for comparison.
+
+There is no hand-written answer key per alert. `src/drill/noteGrade.ts` derives each rubric from data the alert already carries (its fields and enrichment, title, technique, verdict, severity, next step, and the coaching notes' list of deciding fields), so new alerts are gradable the moment they exist. The grader is deterministic and runs entirely in the browser: no network, no AI. **It is rubric matching, not a judgement of prose**, and the panel says so: it can tell that a note quotes the source IP and states a verdict, not whether the note reads well, and a list of the right words scores like a clear sentence. `npm run test:grading` unit-tests it (including that the model note for all 105 alerts satisfies its own rubric, that evidence from a different alert earns nothing, and that a note asking for points gets none).
+
+In a build made with `VITE_GARRISON_AI=on`, the panel also offers **Ask the senior to review my note**, a second opinion from the live mentor on how the note reads, using the same key handling as the chat. The note is sent as quoted, delimited data with an instruction to treat it as material under review; the reply is shown as plain text beneath the score and is never read back into it. The rubric score is the same with or without the review.
+
+Ticket scenarios (the Service Desk → CIRT cases) keep their existing documentation scoring, which uses a note rubric written per scenario; this grader applies to drill alerts only.
+
 ---
 
 ## Assign & grade (for teachers)
@@ -187,7 +208,8 @@ src/
     spl.ts           the Splunk SPL query engine
     terminal.ts      the Windows command emulator
   scenarios/         one file per tier — data, not code (sd1.ts, soc1.ts, …)
-  drill/             triage drill alerts (alerts.ts + pack-*.ts) and scoring (scoring.ts)
+  drill/             triage drill alerts (alerts.ts + pack-*.ts), scoring (scoring.ts)
+                     and the analyst-note rubric grader (noteGrade.ts)
   drill/coach/       per-alert senior-analyst coaching notes for mentor mode
   ai/                optional live mentor (Claude API, learner-supplied key)
   ui/                React app: the tool consoles, work panel, briefing, debrief
@@ -196,6 +218,7 @@ docs/
 scripts/
   validate.ts        proves every scenario is completable and grades correctly
   validate-drill.ts  checks the drill's answer keys, indicators and scoring
+  test-grading.ts    unit tests for the analyst-note grader
 ```
 
 Scenarios are **data**. Each one patches a copy of the world and declares, as matchers over the action log, what a good analyst checks, does, and must not do. Adding a scenario is adding one object — see [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md).

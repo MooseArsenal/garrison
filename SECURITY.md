@@ -38,6 +38,18 @@ learner's own browser (`localStorage`).
   `localStorage`, a URL, a share link, an assignment or exported progress.
 - Before the learner submits an answer, the answer key is not in the prompt.
   Replies are rendered as plain text. The model gets no tools.
+- "Ask the senior to review my note" uses the same path and key handling. The
+  learner's note is untrusted input to that prompt: it is sent as one JSON
+  string with angle brackets escaped, inside its own tags, with an instruction
+  to treat it as material under review. The reply is displayed as text and is
+  never parsed, so nothing a note or a reply says can change a score.
+
+**Report grading (analyst note)**
+- The note score comes only from `src/drill/noteGrade.ts`, a deterministic
+  rubric matcher that runs in the browser with no network and no AI. The note
+  is capped at 2,000 characters, handled as plain text and rendered as text.
+  `npm run test:grading` covers hostile input (markup, text that asks for
+  points, result-shaped JSON, very long and repetitive strings).
 
 **Untrusted input**
 - Assignment links and returned receipts are decoded, validated and rendered
@@ -59,5 +71,7 @@ learner's own browser (`localStorage`).
 - The policy is delivered in a `<meta>` tag, so `frame-ancestors` and other
   header-only directives are not set. Add them at the web server if you host
   a build.
+- The note grader matches a rubric; it does not understand prose. A learner
+  can score well by listing the right values and terms. The UI says this.
 - Grading runs in the browser. A learner can edit their own stored progress;
   receipts are a teaching aid, not proof of an exam result.
