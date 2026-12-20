@@ -1,17 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ATTACK, CATEGORIES, DIFFICULTY_LABEL, DRILL_ALERTS, SEVERITIES, VERDICTS,
+  ALERT_PACK, ATTACK, CATEGORIES, DIFFICULTY_LABEL, DRILL_ALERTS, SEVERITIES, VERDICTS,
   type DrillAlert, type DrillCategory, type DrillDifficulty, type DrillSeverity, type DrillVerdict,
 } from '../drill/alerts';
 import {
   MAX_POINTS, decodeBase64, loadDrill, orderedOptions, recordDrill, resetDrill, scoreAnswer, summarize,
-  type DrillAnswer, type DrillProgress,
+  type DrillAnswer, type DrillProgress, type DrillRecord,
 } from '../drill/scoring';
+import { loadHistory, recordEvent, type DrillHistory } from '../drill/history';
 import { VERDICT_CONFUSION, coachFor, loadMentorMode, saveMentorMode } from '../drill/coach';
 import { Diff, Modal, ThemeToggle, scoreColor, useToast } from './common';
 import { MentorBefore, MentorDebrief } from './Mentor';
 import { NoteGradePanel } from './NoteGrade';
-import { MAX_NOTE_CHARS } from '../drill/noteGrade';
+import { MAX_NOTE_CHARS, gradeNote } from '../drill/noteGrade';
+import { ProgressView } from './DrillProgress';
 
 const VERDICT_LABEL = Object.fromEntries(VERDICTS.map((v) => [v.id, v.label])) as Record<DrillVerdict, string>;
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<DrillCategory, string>;
@@ -20,22 +22,34 @@ const sevLabel = (s: DrillSeverity) => s[0].toUpperCase() + s.slice(1);
 type Diffs = 'all' | `${DrillDifficulty}`;
 type Cats = 'all' | DrillCategory;
 
+/** A temporary run of alerts that replaces the filtered list: a practice
+ *  session weighted toward weak spots. Answers given in a deck are tracked for
+ *  the session, so an alert answered before is presented fresh. */
+type Deck = { kind: 'practice'; alerts: DrillAlert[] };
+const ALERT_BY_ID = new Map(DRILL_ALERTS.map((a) => [a.id, a]));
+
 export function Drill({ onExit }: { onExit: () => void }) {
   const [progress, setProgress] = useState<DrillProgress>(loadDrill);
   const [diff, setDiff] = useState<Diffs>('all');
   const [cat, setCat] = useState<Cats>('all');
   const [onlyOpen, setOnlyOpen] = useState(false);
-  const [view, setView] = useState<'drill' | 'summary'>('drill');
+  const [view, setView] = useState<'drill' | 'summary' | 'progress'>('drill');
+  const [history, setHistory] = useState<DrillHistory>(loadHistory);
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [deckAnswers, setDeckAnswers] = useState<Record<string, DrillRecord>>({});
   const [confirmReset, setConfirmReset] = useState(false);
   const [mentor, setMentor] = useState<boolean>(loadMentorMode);
   const toast = useToast();
   const [currentId, setCurrentId] = useState<string>(() => (DRILL_ALERTS.find((a) => !loadDrill().answers[a.id]) ?? DRILL_ALERTS[0]).id);
 
-  const list = useMemo(() => DRILL_ALERTS.filter((a) =>
+  const list = useMemo(() => deck ? deck.alerts : DRILL_ALERTS.filter((a) =>
     (diff === 'all' || a.difficulty === Number(diff)) &&
     (cat === 'all' || a.category === cat) &&
     (!onlyOpen || !progress.answers[a.id] || a.id === currentId),
-  ), [diff, cat, onlyOpen, progress, currentId]);
+  ), [deck, diff, cat, onlyOpen, progress, currentId]);
+  // inside a deck only this session's answers count, so every alert starts unanswered
+  const answers: Record<string, DrillRecord> = deck ? deckAnswers : progress.answers;
+  const numberOf = (a: DrillAlert) => DRILL_ALERTS.indexOf(a) + 1;
 
   // keep the current alert inside the filtered list
   const current = list.find((a) => a.id === currentId) ?? list[0];
@@ -50,10 +64,27 @@ export function Drill({ onExit }: { onExit: () => void }) {
   }
   function nextOpen() {
     const after = [...list.slice(idx + 1), ...list.slice(0, idx + 1)];
-    const open = after.find((a) => !progress.answers[a.id]);
+    const open = after.find((a) => !answers[a.id]);
     if (open) setCurrentId(open.id);
+    else if (deck) { endDeck(); setView('progress'); toast('Practice session complete', 'good'); }
     else if (Object.keys(progress.answers).length >= DRILL_ALERTS.length) setView('summary');
     else go(1);
+  }
+  function startPractice(ids: string[]) {
+    const alerts = ids.map((id) => ALERT_BY_ID.get(id)).filter((a): a is DrillAlert => !!a);
+    if (!alerts.length) return;
+    setDeck({ kind: 'practice', alerts }); setDeckAnswers({}); setCurrentId(alerts[0].id); setView('drill');
+  }
+  function endDeck() { setDeck(null); setDeckAnswers({}); }
+  function openAlert(id: string) { endDeck(); setDiff('all'); setCat('all'); setOnlyOpen(false); setCurrentId(id); setView('drill'); }
+  function submit(alert: DrillAlert, a: DrillAnswer) {
+    const s = scoreAnswer(alert, a).total;
+    // the latest answer to a reviewed alert is kept as before
+    if (ALERT_PACK[alert.id]) setProgress(recordDrill(progress, alert, a));
+    if (deck) setDeckAnswers({ ...deckAnswers, [alert.id]: { ...a, score: s, at: new Date().toISOString() } });
+    // and every attempt is added to the history behind the Progress view
+    setHistory(recordEvent(history, alert, a, a.notes ? gradeNote(alert, a.notes).total : null));
+    toast(`${s}/${MAX_POINTS}`, s >= 70 ? 'good' : s >= 50 ? 'info' : 'bad');
   }
 
   return (
@@ -69,6 +100,7 @@ export function Drill({ onExit }: { onExit: () => void }) {
         <div className="flex" style={{ gap: 8 }}>
           <button className={`btn sm ${view === 'drill' ? 'primary' : 'ghost'}`} onClick={() => setView('drill')}>Alerts</button>
           <button className={`btn sm ${view === 'summary' ? 'primary' : 'ghost'}`} onClick={() => setView('summary')}>Weak areas</button>
+          <button className={`btn sm ${view === 'progress' ? 'primary' : 'ghost'}`} id="drill-progress-tab" onClick={() => setView('progress')}>Progress</button>
           <ThemeToggle />
         </div>
       </div>
@@ -80,11 +112,21 @@ export function Drill({ onExit }: { onExit: () => void }) {
         <div className="stat"><div className="n">{summary.answered ? `${summary.techniqueAcc}%` : '—'}</div><div className="l">ATT&amp;CK right</div></div>
       </div>
 
-      {view === 'summary'
-        ? <Summary progress={progress} onReset={() => setConfirmReset(true)} onOpen={(id) => { setDiff('all'); setCat('all'); setOnlyOpen(false); setCurrentId(id); setView('drill'); }} />
+      {view === 'progress'
+        ? <ProgressView history={history} onChange={setHistory} onPractice={startPractice} onOpen={openAlert} />
+        : view === 'summary'
+        ? <Summary progress={progress} onReset={() => setConfirmReset(true)} onOpen={openAlert} />
         : (
           <>
-            <div className="drill-filters">
+            {deck && (
+              <div className="card deck-banner" id="drill-deck-banner">
+                <div className="between wrap">
+                  <span><b>Practice session</b> <span className="small dim">· {deck.alerts.length} alerts weighted toward your weak spots · {Object.keys(deckAnswers).length} done</span></span>
+                  <button className="btn ghost sm" id="drill-deck-end" onClick={endDeck}>End session</button>
+                </div>
+              </div>
+            )}
+            {!deck && <div className="drill-filters">
               <label>Difficulty
                 <select id="drill-diff" value={diff} onChange={(e) => setDiff(e.target.value as Diffs)}>
                   <option value="all">All</option>
@@ -107,30 +149,25 @@ export function Drill({ onExit }: { onExit: () => void }) {
               </label>
               <span className="grow" />
               <span className="small dim">{list.length} alert{list.length === 1 ? '' : 's'} match</span>
-            </div>
+            </div>}
 
             <div className="drill-strip" aria-label="Alerts">
               {list.map((a, i) => {
-                const r = progress.answers[a.id];
+                const r = answers[a.id];
                 return (
                   <button key={a.id} className={`drill-dot ${a.id === current?.id ? 'on' : ''} ${r ? 'done' : ''}`}
                     style={r ? { borderColor: scoreColor(r.score), color: scoreColor(r.score) } : undefined}
                     title={`${a.title}${r ? ` · ${r.score}/100` : ''}`}
-                    onClick={() => setCurrentId(a.id)}>{DRILL_ALERTS.indexOf(a) + 1}</button>
+                    onClick={() => setCurrentId(a.id)}>{numberOf(a)}</button>
                 );
               })}
             </div>
 
             {!current
               ? <div className="card empty">{onlyOpen ? 'Every alert in this filter is answered. Clear "Unanswered only" to review them, or open Weak areas.' : 'No alerts match these filters.'}</div>
-              : <AlertWork key={`${current.id}:${progress.answers[current.id]?.at ?? 'open'}`} alert={current} number={DRILL_ALERTS.indexOf(current) + 1}
-                  saved={progress.answers[current.id]} mentor={mentor}
-                  onSubmit={(a) => {
-                    const p = recordDrill(progress, current, a);
-                    setProgress(p);
-                    const s = p.answers[current.id].score;
-                    toast(`${s}/${MAX_POINTS}`, s >= 70 ? 'good' : s >= 50 ? 'info' : 'bad');
-                  }}
+              : <AlertWork key={`${current.id}:${answers[current.id]?.at ?? 'open'}`} alert={current} number={numberOf(current)}
+                  saved={answers[current.id]} mentor={mentor}
+                  onSubmit={(a) => submit(current, a)}
                   onPrev={() => go(-1)} onNext={nextOpen} />}
 
             <Toolbox />
@@ -141,9 +178,9 @@ export function Drill({ onExit }: { onExit: () => void }) {
         <Modal title="Clear drill progress?" onClose={() => setConfirmReset(false)}
           footer={<>
             <button className="btn ghost" onClick={() => setConfirmReset(false)}>Keep it</button>
-            <button className="btn danger" id="drill-reset-confirm" onClick={() => { setProgress(resetDrill()); setConfirmReset(false); setView('drill'); setCurrentId(DRILL_ALERTS[0].id); toast('Drill progress cleared', 'info'); }}>Clear answers</button>
+            <button className="btn danger" id="drill-reset-confirm" onClick={() => { endDeck(); setProgress(resetDrill()); setConfirmReset(false); setView('drill'); setCurrentId(DRILL_ALERTS[0].id); toast('Drill progress cleared', 'info'); }}>Clear answers</button>
           </>}>
-          <p>This removes your answers, notes and scores for the triage drill in this browser. Your case progress elsewhere in Garrison is not touched.</p>
+          <p>This removes your latest answers, notes and scores for the triage drill in this browser. Your case progress elsewhere in Garrison is not touched, and neither is the history behind the Progress view, which has its own reset.</p>
         </Modal>
       )}
     </div>

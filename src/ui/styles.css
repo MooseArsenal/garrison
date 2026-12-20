@@ -607,3 +607,13 @@ fieldset:disabled .drill-opt, fieldset:disabled .drill-pill { cursor: default; }
 .note-pts { white-space: nowrap; font-weight: 600; }
 .note-honest { margin: 8px 0 0 !important; padding-left: 10px; border-left: 3px solid var(--azure); }
 .note-empty { margin: 8px 0 0 !important; }
+
+/* ── Drill progress view and practice sessions ── */
+.deck-banner { background: var(--wash-info); border-color: var(--edge-info); border-left: 3px solid var(--azure); padding: 10px 14px; }
+.prog-kpis { grid-template-columns: repeat(5, 1fr); margin-bottom: 4px; }
+.prog-bar { grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 6.5em; }
+.prog-bar .drill-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-queue { margin: 0; padding-left: 22px; }
+.prog-queue li { margin-bottom: 5px; line-height: 1.4; }
+.prog-scroll { max-height: 420px; overflow: auto; }
+@media (max-width: 900px) { .prog-kpis { grid-template-columns: repeat(2, 1fr); } }

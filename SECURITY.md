@@ -54,6 +54,22 @@ learner's own browser (`localStorage`).
 **Untrusted input**
 - Assignment links and returned receipts are decoded, validated and rendered
   as text; nothing from them is executed or inserted as HTML.
+- A drill-history file chosen for import is untrusted. Files over 1 MB are
+  refused before they are read. The content must be the exact export format
+  (fixed keys, version 1, at most 2,000 results); every result is checked for
+  exact fields, types and ranges, and one bad result rejects the whole file.
+  Nothing from a file is rendered as HTML, and no free text is imported at
+  all: a result holds only ids, numbers, flags and a timestamp.
+
+**Stored data**
+- Drill history is kept in `localStorage` under `garrison-drill-history-v1`:
+  alert id, technique, pack, difficulty, scores and a timestamp per result,
+  capped at the latest 2,000. It holds no name and no note text. Data read
+  back is validated the same way as an import; invalid results are dropped
+  and a wrong version or shape discards everything. For a reviewed alert the
+  technique, pack and difficulty are re-derived from the alert, not taken
+  from storage.
+- Export creates a file locally through a `blob:` URL; nothing is uploaded.
 
 **ATT&CK data is fetched at build time only**
 - `npm run sync:attack` is run by a maintainer, not by the app. It downloads

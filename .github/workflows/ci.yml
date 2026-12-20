@@ -30,6 +30,8 @@ jobs:
         run: npm run validate:drill
       - name: Report grader unit tests
         run: npm run test:grading
+      - name: Progress tracking unit tests
+        run: npm run test:progress
       - name: Generate the drill sample export
         run: npm run export:seed
       - name: Production build

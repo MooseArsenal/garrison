@@ -124,6 +124,19 @@ In a build made with `VITE_GARRISON_AI=on`, the panel also offers **Ask the seni
 
 Ticket scenarios (the Service Desk → CIRT cases) keep their existing documentation scoring, which uses a note rubric written per scenario; this grader applies to drill alerts only.
 
+### Progress over time, weak spots and a practice queue
+
+The **Progress** tab in the drill keeps a history of every alert you submit (the Weak areas tab still shows your latest answer to each alert). Results are broken down four ways:
+
+- **per ATT&CK technique** (weakest first: recent average, all-time average, verdict accuracy, note-grade average, attempts, last practised),
+- **per ATT&CK tactic** (a technique that belongs to several tactics counts toward each),
+- **per alert pack** (core set, endpoint, network, email, identity & cloud, generated practice),
+- **per difficulty tier** (easy / medium / hard). The drill has no career tiers of its own, so the view also shows your ticket-case average per career tier, read from the case history Garrison already keeps.
+
+A **weak spot** is any of those areas with at least two attempts whose average over your last five attempts is under 75%, so an area you have since fixed drops off the list. **Practise these next** draws ten reviewed alerts at random with the odds weighted toward weak techniques, tactics, packs and tiers, toward anything not practised for two weeks, and toward alerts you have not seen; each entry says why it is there. **Start practice session** deals exactly those alerts, each presented fresh, and returns you to the Progress view at the end.
+
+Your data stays yours. The history lives only in this browser's `localStorage` under `garrison-drill-history-v1`, capped at the latest 2,000 results. A result is an alert id, its technique, pack and difficulty, your scores and a timestamp: no name and none of your note text. Whatever is read back is validated field by field, and anything that does not pass (or is from another version) is discarded rather than trusted. **Export as JSON** saves a file to your own computer; **Import from JSON** accepts only that format, refuses files over 1 MB before reading them, rejects the whole file if a single result is malformed, and then asks whether to add to or replace what is stored. **Reset progress history** clears it. `npm run test:progress` covers the validation, the caps, export/import and the queue weighting.
+
 ---
 
 ## Assign & grade (for teachers)
@@ -209,7 +222,8 @@ src/
     terminal.ts      the Windows command emulator
   scenarios/         one file per tier — data, not code (sd1.ts, soc1.ts, …)
   drill/             triage drill alerts (alerts.ts + pack-*.ts), scoring (scoring.ts)
-                     and the analyst-note rubric grader (noteGrade.ts)
+                     the analyst-note rubric grader (noteGrade.ts) and the
+                     progress history, weak spots and practice queue (history.ts)
   drill/coach/       per-alert senior-analyst coaching notes for mentor mode
   ai/                optional live mentor (Claude API, learner-supplied key)
   ui/                React app: the tool consoles, work panel, briefing, debrief
@@ -219,6 +233,7 @@ scripts/
   validate.ts        proves every scenario is completable and grades correctly
   validate-drill.ts  checks the drill's answer keys, indicators and scoring
   test-grading.ts    unit tests for the analyst-note grader
+  test-progress.ts   unit tests for progress tracking, import validation and the queue
 ```
 
 Scenarios are **data**. Each one patches a copy of the world and declares, as matchers over the action log, what a good analyst checks, does, and must not do. Adding a scenario is adding one object — see [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md).
