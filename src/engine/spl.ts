@@ -67,8 +67,13 @@ function canon(field: string): string {
 }
 
 function wildToRe(v: string): RegExp {
-  const esc = v.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp('^' + esc + '$', 'i');
+  // A run of `*` is collapsed, the pattern length and wildcard count are capped,
+  // and segments are lazy, so a pasted query can't build a regex that
+  // backtracks catastrophically against every log row.
+  const esc = v.slice(0, 512).replace(/\*+/g, '*').replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+  const parts = esc.split('*');
+  const body = parts.length > 9 ? parts.slice(0, 8).join('.*?') + '.*' : parts.join('.*?');
+  return new RegExp('^' + body + '$', 'i');
 }
 
 interface Term { neg: boolean; field?: string; op: string; value: string; }

@@ -13,15 +13,31 @@ import { TOOL_COMPONENTS } from './tools';
 
 export interface ShiftView { caseNum: number; avg: number | null; streak: number; label: string; }
 
-export function Play({ scenarioId, onExit, shift, onNext, onEndShift }: {
+interface PlayProps {
   scenarioId: string;
   onExit: () => void;
   onReplay?: (id: string) => void;
   shift?: ShiftView;
   onNext?: (r: GradeResult) => void;
   onEndShift?: (r: GradeResult) => void;
-}) {
-  const baseScenario = getScenario(scenarioId)!;
+}
+
+/** Guards against ids that don't exist (e.g. from a crafted assignment link). */
+export function Play(props: PlayProps) {
+  const baseScenario = getScenario(props.scenarioId);
+  if (!baseScenario) {
+    return (
+      <div className="home"><div className="brief"><div className="card">
+        <h2>Case not found</h2>
+        <div className="small dim mb">This case isn’t part of this version of Garrison.</div>
+        <button className="btn primary sm" onClick={props.onExit}>Back</button>
+      </div></div></div>
+    );
+  }
+  return <PlayInner {...props} baseScenario={baseScenario} />;
+}
+
+function PlayInner({ onExit, shift, onNext, onEndShift, baseScenario }: PlayProps & { baseScenario: Scenario }) {
   const toast = useToast();
   const instRef = useRef<{ scenario: Scenario; world: World } | null>(null);
   if (!instRef.current) instRef.current = instantiate(baseScenario);
