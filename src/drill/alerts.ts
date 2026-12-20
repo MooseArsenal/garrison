@@ -733,6 +733,23 @@ const CORE_ALERTS: DrillAlert[] = [
   },
 ];
 
+/** Which pack an alert ships in. 'generated' is the template-built practice
+ *  pack (src/drill/generator), which is never part of DRILL_ALERTS. */
+export type DrillPack = 'core' | 'endpoint' | 'network' | 'email' | 'identity' | 'generated';
+export const PACKS: { id: DrillPack; label: string }[] = [
+  { id: 'core', label: 'Core set' },
+  { id: 'endpoint', label: 'Endpoint pack' },
+  { id: 'network', label: 'Network pack' },
+  { id: 'email', label: 'Email pack' },
+  { id: 'identity', label: 'Identity & cloud pack' },
+  { id: 'generated', label: 'Generated practice' },
+];
+const packOf = (pack: DrillPack, alerts: DrillAlert[]): [string, DrillPack][] => alerts.map((a) => [a.id, pack]);
+export const ALERT_PACK: Record<string, DrillPack> = Object.fromEntries([
+  ...packOf('core', CORE_ALERTS), ...packOf('endpoint', ENDPOINT_ALERTS), ...packOf('network', NETWORK_ALERTS),
+  ...packOf('email', EMAIL_ALERTS), ...packOf('identity', IDENTITY_ALERTS),
+]);
+
 /** All drill alerts, td-01 … td-105, in id order. */
 export const DRILL_ALERTS: DrillAlert[] = [...CORE_ALERTS, ...ENDPOINT_ALERTS, ...NETWORK_ALERTS, ...EMAIL_ALERTS, ...IDENTITY_ALERTS]
   .sort((a, b) => Number(a.id.slice(3)) - Number(b.id.slice(3)));

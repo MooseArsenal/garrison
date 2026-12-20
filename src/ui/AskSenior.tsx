@@ -76,7 +76,8 @@ export default function AskSenior({ alert, submitted }: { alert: DrillAlert; sub
   );
 }
 
-function KeySetup({ onReady }: { onReady: () => void }) {
+/** The key panel, shared with the note review (NoteReview.tsx). */
+export function KeySetup({ onReady }: { onReady: () => void }) {
   const [k, setK] = useState('');
   const [keep, setKeep] = useState(false);
   const [model, setM] = useState<MentorModel>(getModel);

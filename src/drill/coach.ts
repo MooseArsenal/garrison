@@ -47,7 +47,15 @@ export const COACH: Record<string, Coach> = {
   ...COACH_CORE, ...COACH_ENDPOINT, ...COACH_NETWORK, ...COACH_EMAIL, ...COACH_IDENTITY,
 };
 
-export function coachFor(alert: DrillAlert): Coach | undefined { return COACH[alert.id]; }
+/** Coaching notes for alerts that are not in the written set: the scenario
+ *  generator builds an alert and its notes together and attaches them here.
+ *  Keyed by the alert object, so nothing accumulates once an alert is dropped. */
+const ATTACHED = new WeakMap<DrillAlert, Coach>();
+export function attachCoach(alert: DrillAlert, coach: Coach): void { ATTACHED.set(alert, coach); }
+
+export function coachFor(alert: DrillAlert): Coach | undefined {
+  return Object.prototype.hasOwnProperty.call(COACH, alert.id) ? COACH[alert.id] : ATTACHED.get(alert);
+}
 
 // ---------------- debrief on the analyst's own answer ----------------
 

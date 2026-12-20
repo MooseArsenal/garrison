@@ -591,3 +591,35 @@ fieldset:disabled .drill-opt, fieldset:disabled .drill-pill { cursor: default; }
 .linkish { background: none; border: 0; padding: 0; color: var(--azure); cursor: pointer; text-align: left; font: inherit; text-decoration: underline; }
 @media (max-width: 900px) { .drill-grid, .drill-cols { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .drill * { transition: none !important; } }
+
+/* ── Report grading (analyst note rubric) ── */
+.note-grade { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--field); }
+.note-score { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.note-score span { font-size: 13px; }
+.note-lines { list-style: none; padding: 0 !important; margin: 10px 0 0; }
+.note-lines li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 9px; margin-bottom: 6px; line-height: 1.45; border: 1px solid var(--border); }
+.note-lines li.ok { background: var(--wash-pass); }
+.note-lines li.near { background: var(--wash-med); }
+.note-lines li.miss { background: var(--wash-crit); }
+.note-mark { font-weight: 700; }
+.note-why { display: block; font-size: 12.5px; overflow-wrap: anywhere; }
+.note-miss { color: var(--text-dim); }
+.note-pts { white-space: nowrap; font-weight: 600; }
+.note-honest { margin: 8px 0 0 !important; padding-left: 10px; border-left: 3px solid var(--azure); }
+.note-empty { margin: 8px 0 0 !important; }
+
+/* ── Drill progress view and practice sessions ── */
+.deck-banner { background: var(--wash-info); border-color: var(--edge-info); border-left: 3px solid var(--azure); padding: 10px 14px; }
+.prog-kpis { grid-template-columns: repeat(5, 1fr); margin-bottom: 4px; }
+.prog-bar { grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 6.5em; }
+.prog-bar .drill-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-queue { margin: 0; padding-left: 22px; }
+.prog-queue li { margin-bottom: 5px; line-height: 1.4; }
+.prog-scroll { max-height: 420px; overflow: auto; }
+@media (max-width: 900px) { .prog-kpis { grid-template-columns: repeat(2, 1fr); } }
+
+/* ── Generated practice (not reviewed by an instructor) ── */
+.deck-banner.gen { background: var(--wash-med); border-color: var(--edge-med); border-left: 3px solid var(--sev-med); }
+.deck-banner.gen details { margin-top: 6px; }
+.deck-banner.gen ul { margin: 6px 0 0; padding-left: 18px; }
+.gen-flag { color: var(--amber); font-weight: 600; }

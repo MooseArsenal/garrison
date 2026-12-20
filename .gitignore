@@ -7,3 +7,5 @@ dist-export/
 .env
 .env.*
 !.env.example
+# Review batches from npm run generate:drill: for a human to check, never committed
+drill-review/

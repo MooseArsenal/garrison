@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit",
     "validate": "tsx scripts/validate.ts",
     "validate:drill": "tsx scripts/validate-drill.ts",
+    "test:grading": "tsx scripts/test-grading.ts",
+    "test:progress": "tsx scripts/test-progress.ts",
+    "test:generator": "tsx scripts/test-generator.ts",
+    "generate:drill": "tsx scripts/generate-drill.ts",
     "sync:attack": "tsx scripts/sync-attack.ts",
     "export:seed": "tsx scripts/export-drill-seed.ts"
   },
