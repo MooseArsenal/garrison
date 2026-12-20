@@ -142,6 +142,36 @@ export const KB_CHECKS: Record<string, Check> = {
     answer: 1,
     explain: 'Authentication failures plus a lookalike domain mean phishing; never release it no matter what the recipient believes.',
   },
+  'KB-0022': {
+    q: 'A developer says they pushed an access key to a public repository, then deleted the file an hour later. What is the state of that key?',
+    options: [
+      'Safe, because the file is gone',
+      'Compromised until it is deactivated',
+      'Safe unless the logs show it being used',
+      'Unknown; ask them to paste it so you can test it',
+    ], answer: 1,
+    explain: 'KB-0022: a secret that has been public is compromised. History keeps the file and harvesters copy public commits within minutes. Never collect the secret itself.',
+  },
+  'KB-0023': {
+    q: 'A stolen cloud key is being used from an address on the internet. Why does blocking that address at the company firewall not contain it?',
+    options: [
+      'The firewall only blocks inbound traffic',
+      'The calls go from the internet straight to the cloud provider and never cross your firewall',
+      'Cloud providers ignore IP addresses',
+      'It does contain it',
+    ], answer: 1,
+    explain: 'KB-0023: containment lives in the account. Deactivate the key or revoke the role sessions, then look for what was created to outlive them.',
+  },
+  'KB-0024': {
+    q: 'A pod runs with privileged: true, hostPID: true and the node\'s root filesystem mounted. What has an intruder in that pod gained?',
+    options: [
+      'Nothing beyond the container',
+      'Faster networking',
+      'Effectively the node, and with it every secret on the node and the node\'s cloud credentials',
+      'Access to that one namespace only',
+    ], answer: 2,
+    explain: 'KB-0024: those settings remove the boundary between container and node. From the node, other pods\' secrets and the node\'s cloud identity are in reach.',
+  },
 };
 
 export const LEARNING_PATHS: LearningPath[] = [
@@ -251,6 +281,41 @@ export const LEARNING_PATHS: LearningPath[] = [
       { kind: 'lesson', kb: 'KB-0017', blurb: 'Who gets notified, and who decides.' },
       { kind: 'case', scenarioId: 'cirt-03', blurb: 'A breach notice from a SaaS vendor.' },
       { kind: 'case', scenarioId: 'cirt-07', blurb: 'A stolen laptop full of regulated data.' },
+    ],
+  },
+  {
+    id: 'sd2-cloud', tier: 'sd2', title: 'Cloud Track 1: Exposed Credentials',
+    summary: 'What to do when someone tells you a cloud key went somewhere it should not have: what to ask, what never to collect, and how to tell whether it is already being used.',
+    steps: [
+      { kind: 'lesson', kb: 'KB-0022', blurb: 'Why a deleted file is still a compromised key.' },
+      { kind: 'case', scenarioId: 'sd2-cloud-01', blurb: 'A "quick question" that is really a P1.' },
+    ],
+  },
+  {
+    id: 'soc1-cloud', tier: 'soc1', title: 'Cloud Track 2: Reading the Audit Trail',
+    summary: 'Read cloud audit events in order: who, from where, what, on what, and whether it worked. Then find what the intruder left behind.',
+    steps: [
+      { kind: 'lesson', kb: 'KB-0023', blurb: 'Five things to read in every CloudTrail event.' },
+      { kind: 'case', scenarioId: 'soc1-cloud-01', blurb: 'One identity, two actors.' },
+    ],
+  },
+  {
+    id: 'soc2-cloud', tier: 'soc2', title: 'Cloud Track 3: Roles, Trust and Exposure',
+    summary: 'Follow assumed roles back to a person, spot the trust policy that should not exist, and handle a misconfiguration that leaks data without any attacker skill.',
+    steps: [
+      { kind: 'lesson', kb: 'KB-0023', blurb: 'Role assumption takes two yeses.' },
+      { kind: 'case', scenarioId: 'soc2-cloud-01', blurb: 'Three hops to administrator.' },
+      { kind: 'case', scenarioId: 'soc2-14', blurb: 'A storage bucket the whole internet can read.' },
+    ],
+  },
+  {
+    id: 'cirt-cloud', tier: 'cirt', title: 'Cloud Track 4: Kubernetes and Tenant Incidents',
+    summary: 'Command incidents where the blast radius is a cluster or a whole tenant: scope from pod to node to cloud account, and contain in the right order.',
+    steps: [
+      { kind: 'lesson', kb: 'KB-0024', blurb: 'The pod settings that turn a container into its node.' },
+      { kind: 'lesson', kb: 'KB-0017', blurb: 'Who is told, and who decides.' },
+      { kind: 'case', scenarioId: 'cirt-cloud-01', blurb: 'The miner is the least of it.' },
+      { kind: 'case', scenarioId: 'cirt-12', blurb: 'A Global Admin compromise with tenant persistence.' },
     ],
   },
 ];

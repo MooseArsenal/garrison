@@ -8,7 +8,7 @@ A browser-based training simulator that takes you from the IT help desk to the i
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-3E6B72?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5-9A7B3A?logo=vite&logoColor=white)
-![Scenarios](https://img.shields.io/badge/scenarios-96-3E7A5A)
+![Scenarios](https://img.shields.io/badge/scenarios-100-3E7A5A)
 ![Ladder](https://img.shields.io/badge/ladder-SD%20%E2%86%92%20SOC%20%E2%86%92%20CIRT-B0472C)
 
 > **What this is — and isn't.** Garrison is a **learning simulator**. Everything happens against a fictional company (Kestrel Dynamics) modelled entirely in the browser. It **connects to nothing**, touches no real systems, accounts, or networks, and stores your progress only in your own browser. It's a flight simulator for IT and security operations — practise the decisions before a real ticket, caller, or incident is on the line.
@@ -44,7 +44,7 @@ Breaking into cybersecurity has a chicken-and-egg problem: every job wants exper
 - **Decisions, not trivia** — verify, investigate, contain, document, escalate, and communicate. Escalating correctly is a *win*; some cases are deliberately above your tier.
 - **Honest grading** — seven skills scored per case (technical, investigation, security judgment, communication, documentation, process, efficiency) with a full debrief against a competent analyst's approach.
 - **Industry-standard tools** — the workflows and terminology transfer straight to a real SOC.
-- **Triage drill** — 105 quick-fire alerts where you call the verdict, severity and MITRE ATT&CK technique, then see the evidence and the next step a Tier 1 analyst would take.
+- **Triage drill** — 111 quick-fire alerts where you call the verdict, severity and MITRE ATT&CK technique, then see the evidence and the next step a Tier 1 analyst would take.
 - **Practice like a shift** — an endless mode deals case after case with a running score and streak, then an end-of-shift summary, so you can drill without clearing tiers.
 - **Guided learning paths** — ordered curricula that pair each SOP (with a knowledge check) with the cases that apply it, so you learn the concept before you're tested on it.
 - **Assign & grade** — a teacher console builds an assignment into a shareable link and decodes returned receipts in a gradebook, all with no backend or accounts.
@@ -57,14 +57,27 @@ Breaking into cybersecurity has a chicken-and-egg problem: every job wants exper
 | Tier | Scenarios | What you practise |
 |------|:---------:|-------------------|
 | **Service Desk I** | 24 | Password/MFA resets, lockouts, hardware & printers, Wi-Fi, onboarding & offboarding, phishing triage, vishing, found-USB — verify the caller, fix it, or escalate cleanly. |
-| **Service Desk II** | 20 | Driver/BSOD, cached-credential VPN traps, Kerberos clock skew, Group Policy, mapped drives, BitLocker recovery, access control, least-privilege pushback. |
-| **SOC Analyst I** | 20 | Alert triage: true / false / benign classification, phishing campaigns, endpoint malware, password spray, MFA fatigue, credential-theft tools, ransomware canaries. |
-| **SOC Analyst II** | 16 | Investigation & hunting: BEC, lateral movement, OAuth-consent & AiTM token theft, web-app attacks, Kerberoasting, DNS tunneling, data staging, cross-estate scoping. |
-| **CIRT** | 16 | Incident command: ransomware & double extortion, domain & tenant compromise, insider sabotage, wire fraud, lost-device breach, OT/plant, APT dwell — lifecycle, evidence, and who to notify (and when). |
+| **Service Desk II** | 21 | Driver/BSOD, cached-credential VPN traps, Kerberos clock skew, Group Policy, mapped drives, BitLocker recovery, access control, least-privilege pushback. |
+| **SOC Analyst I** | 21 | Alert triage: true / false / benign classification, phishing campaigns, endpoint malware, password spray, MFA fatigue, credential-theft tools, ransomware canaries. |
+| **SOC Analyst II** | 17 | Investigation & hunting: BEC, lateral movement, OAuth-consent & AiTM token theft, web-app attacks, Kerberoasting, DNS tunneling, data staging, cross-estate scoping. |
+| **CIRT** | 17 | Incident command: ransomware & double extortion, domain & tenant compromise, insider sabotage, wire fraud, lost-device breach, OT/plant, APT dwell — lifecycle, evidence, and who to notify (and when). |
 
-**96 scenarios** in all, and the roster keeps growing.
+**100 scenarios** in all, and the roster keeps growing.
 
 ---
+
+## Cloud track
+
+Four learning paths, one per tier from Service Desk II to CIRT, take the same habits into AWS and Kubernetes. Each pairs a short SOP with a case in Kestrel's `kd-prod` account:
+
+| Path | SOP | Case |
+|------|-----|------|
+| **1 · Exposed credentials** (Service Desk II) | KB-0022 | A developer pushed an access key to a public repository and thinks deleting the file fixed it. |
+| **2 · Reading the audit trail** (SOC I) | KB-0023 | The pipeline's key is being used from a second address: read CloudTrail in order and find what was left behind. |
+| **3 · Roles, trust and exposure** (SOC II) | KB-0023 | Three assumed roles between a stolen sign-in and administrator, plus a world-readable backup bucket. |
+| **4 · Kubernetes and tenant incidents** (CIRT) | KB-0024 | A cryptominer that turns out to be a node compromise with cloud credentials taken off the cluster. |
+
+The cases use the existing SIEM (`index=cloud`), directory and incident tools, so there is nothing new to learn about the simulator, only about the cloud. The triage drill has a matching **Cloud & Kubernetes** pack: stolen instance credentials, a self-granted cluster-admin binding, a snapshot shared with an unknown account, and three alerts that look alarming and are not. Everything is fictional and offline: no cloud account is needed or contacted.
 
 ## Learning paths
 
@@ -90,7 +103,7 @@ Sometimes you just want reps. **🎯 Triage drill** (top of the home screen, or 
 
 Each answer reveals the key evidence, the next step, and why. The **Weak areas** view breaks your score down by category and by verdict type, lists verdict mix-ups ("called a benign true positive a true positive ×2") and the techniques to review. A built-in Base64 decoder handles PowerShell `-enc` blobs.
 
-105 alerts across endpoint (32), network (27), email (20) and identity & cloud (26), at three difficulty levels, with a deliberate mix of 60 true positives, 21 benign true positives and 24 false positives. They cover 72 different ATT&CK techniques, from LSASS dumping and Kerberoasting to CloudTrail tampering, HTML smuggling and container escapes. Every external indicator uses documentation ranges (RFC 5737) and `example.*` domains.
+111 alerts across endpoint (32), network (27), email (20), identity & cloud (26) and cloud & Kubernetes (6), at three difficulty levels, with a deliberate mix of 63 true positives, 23 benign true positives and 25 false positives. They cover 78 different ATT&CK techniques, from LSASS dumping and Kerberoasting to CloudTrail tampering, HTML smuggling and container escapes. Every external indicator uses documentation ranges (RFC 5737) and `example.*` domains.
 
 ### Mentor mode: a senior analyst at the next desk
 
@@ -99,7 +112,7 @@ Mentor mode (on by default; untick it in the filter bar for a quick-fire run) tu
 - **Before you answer**, the senior frames the alert — what kind of detection it is, how noisy it usually is, what triage has to settle — and, if you ask for a nudge, puts three or four guiding questions to you one at a time. They point at where to look, never at the answer (the validator rejects any pre-answer text that names a verdict, severity or technique).
 - **After you answer**, you get a debrief on *your* call: what calling a benign true positive a true positive says about how you read it, why your severity was high or low, and why the technique you picked is not what the detection saw. Then the senior's own read: the fields that matter and how to read each value, why the verdict and not the nearest other one, what moves the severity, why each other technique is wrong, the mistake new analysts usually make on this alert, where to pivot next and what result would change the call, the ticket note they would leave (next to yours), and one habit to take away.
 
-All of that is written content shipped with the app and works offline: every one of the 105 alerts has its own coaching notes in `src/drill/coach/`, and `npm run validate:drill` fails if any alert is missing them or if a note references a field or technique the alert does not have.
+All of that is written content shipped with the app and works offline: every one of the 111 alerts has its own coaching notes in `src/drill/coach/`, and `npm run validate:drill` fails if any alert is missing them or if a note references a field or technique the alert does not have.
 
 **Ask the senior (optional, live, off by default).** The standard build makes no network requests at all: the live chat is not compiled in and the Content-Security-Policy says `connect-src 'none'`. To add it, build (or run the dev server) with `VITE_GARRISON_AI=on` (`1` and `true` also work; see `.env.example`). Then, if you want to ask free-form questions ("what does LogonType 3 mean?", "review my notes"), paste your own Claude API key into the mentor panel. Garrison has no server, so the question goes from your browser straight to `api.anthropic.com`. What is sent: the alert, your questions, and — only after you have submitted — the answer key, your answer and your notes. Before you submit the answer key is not in the prompt at all, so the mentor cannot give it away. The key is held in memory (optionally `sessionStorage` until the tab closes); it is never written to `localStorage`, share links, assignments or exported progress. Use a key with a spend limit, and not on a shared computer. The default model is `claude-opus-5-5`; the panel offers Sonnet and Haiku as cheaper choices. With the flag on, the only change to the policy is `connect-src https://api.anthropic.com`.
 
@@ -139,7 +152,7 @@ Your data stays yours. The history lives only in this browser's `localStorage` u
 
 ### Generated practice: new alerts from a seed
 
-The 105 reviewed alerts can be learned by heart. The **Generated practice** tab deals fresh ones built by a script from templates and a seed number. There is no AI and no network involved, and the same seed always deals exactly the same alerts, so a set can be repeated or shared by quoting its seed.
+The 111 reviewed alerts can be learned by heart. The **Generated practice** tab deals fresh ones built by a script from templates and a seed number. There is no AI and no network involved, and the same seed always deals exactly the same alerts, so a set can be repeated or shared by quoting its seed.
 
 Every generated alert is labelled **"Generated, not reviewed by an instructor"**, in the banner above the set and on the alert itself. That label is the honest position: the templates were written by hand, but nobody has read the particular alert in front of you.
 
@@ -147,7 +160,7 @@ Every generated alert is labelled **"Generated, not reviewed by an instructor"**
 - **What varies.** Hosts, users, departments, times, counts, addresses, domains, process and task names, ticket numbers and the order of the answer options.
 - **Only reserved values.** Hosts are under `.test`, domains under `example.com` / `.net` / `.org`, IPv4 addresses come from the RFC 5737 documentation ranges and IPv6 from the RFC 3849 prefix `2001:db8::/32`, and every account is an obvious demo account (`demo.*`, `adm.demo.*`, `svc_demo_*`). Command lines are kept tame; nothing generated is a working attack.
 - **Same checks as the written alerts.** The per-alert rules `npm run validate:drill` applies were moved into one shared module (`src/drill/validate.ts`) and the generator runs every alert through them, plus stricter ones: the technique and all four options must exist and be current in `src/drill/attack.generated.json`, addresses must be documentation addresses (private ranges are refused too), names must be reserved names, the answer key must score 100 against itself and the note rubric must be reachable from the alert's own data. An alert that fails is **rejected and reported**, never shown: the in-app banner lists it and the command prints it.
-- **Kept apart from the reviewed set.** Generated alerts have ids `gen-SEED-N`, live in their own pack, are never part of the 105, and are never written by `npm run export:seed`. Results count in the Progress view under "Generated practice"; they do not change the 105-alert score or the Weak areas tab, and the practice queue never draws from them.
+- **Kept apart from the reviewed set.** Generated alerts have ids `gen-SEED-N`, live in their own pack, are never part of the 111, and are never written by `npm run export:seed`. Results count in the Progress view under "Generated practice"; they do not change the 105-alert score or the Weak areas tab, and the practice queue never draws from them.
 
 For authors, the same generator writes a batch to review:
 

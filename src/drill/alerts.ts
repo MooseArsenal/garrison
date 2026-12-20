@@ -14,11 +14,12 @@ import { ENDPOINT_ALERTS } from './pack-endpoint';
 import { NETWORK_ALERTS } from './pack-network';
 import { EMAIL_ALERTS } from './pack-email';
 import { IDENTITY_ALERTS } from './pack-identity';
+import { CLOUD_ALERTS } from './pack-cloud';
 import generated from './attack.generated.json';
 
 export type DrillVerdict = 'true_positive' | 'benign_true_positive' | 'false_positive';
 export type DrillSeverity = 'informational' | 'low' | 'medium' | 'high' | 'critical';
-export type DrillCategory = 'endpoint' | 'network' | 'email' | 'identity';
+export type DrillCategory = 'endpoint' | 'network' | 'email' | 'identity' | 'cloud';
 export type DrillDifficulty = 1 | 2 | 3;
 
 export const VERDICTS: { id: DrillVerdict; label: string; hint: string }[] = [
@@ -34,6 +35,7 @@ export const CATEGORIES: { id: DrillCategory; label: string }[] = [
   { id: 'network', label: 'Network, DNS & proxy' },
   { id: 'email', label: 'Email' },
   { id: 'identity', label: 'Identity & cloud' },
+  { id: 'cloud', label: 'Cloud & Kubernetes' },
 ];
 
 export const DIFFICULTY_LABEL: Record<DrillDifficulty, string> = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
@@ -77,6 +79,8 @@ export const DRILL_TECHNIQUES: string[] = [
   'T1571', 'T1572', 'T1573.002', 'T1574.001', 'T1574.008', 'T1578.002', 'T1583.001', 'T1586.002',
   'T1606.002', 'T1609', 'T1610', 'T1611', 'T1613', 'T1619', 'T1621', 'T1684.001',
   'T1684.002', 'T1685', 'T1685.001', 'T1685.002', 'T1685.005', 'T1686.001', 'T1686.003',
+  // cloud & Kubernetes pack
+  'T1087.004', 'T1098.006', 'T1525', 'T1552.005', 'T1578.001', 'T1580',
 ];
 
 /** MITRE ATT&CK (Enterprise) names for every technique the drill offers. */
@@ -735,21 +739,22 @@ const CORE_ALERTS: DrillAlert[] = [
 
 /** Which pack an alert ships in. 'generated' is the template-built practice
  *  pack (src/drill/generator), which is never part of DRILL_ALERTS. */
-export type DrillPack = 'core' | 'endpoint' | 'network' | 'email' | 'identity' | 'generated';
+export type DrillPack = 'core' | 'endpoint' | 'network' | 'email' | 'identity' | 'cloud' | 'generated';
 export const PACKS: { id: DrillPack; label: string }[] = [
   { id: 'core', label: 'Core set' },
   { id: 'endpoint', label: 'Endpoint pack' },
   { id: 'network', label: 'Network pack' },
   { id: 'email', label: 'Email pack' },
   { id: 'identity', label: 'Identity & cloud pack' },
+  { id: 'cloud', label: 'Cloud & Kubernetes pack' },
   { id: 'generated', label: 'Generated practice' },
 ];
 const packOf = (pack: DrillPack, alerts: DrillAlert[]): [string, DrillPack][] => alerts.map((a) => [a.id, pack]);
 export const ALERT_PACK: Record<string, DrillPack> = Object.fromEntries([
   ...packOf('core', CORE_ALERTS), ...packOf('endpoint', ENDPOINT_ALERTS), ...packOf('network', NETWORK_ALERTS),
-  ...packOf('email', EMAIL_ALERTS), ...packOf('identity', IDENTITY_ALERTS),
+  ...packOf('email', EMAIL_ALERTS), ...packOf('identity', IDENTITY_ALERTS), ...packOf('cloud', CLOUD_ALERTS),
 ]);
 
-/** All drill alerts, td-01 … td-105, in id order. */
-export const DRILL_ALERTS: DrillAlert[] = [...CORE_ALERTS, ...ENDPOINT_ALERTS, ...NETWORK_ALERTS, ...EMAIL_ALERTS, ...IDENTITY_ALERTS]
+/** All drill alerts, td-01 … td-111, in id order. */
+export const DRILL_ALERTS: DrillAlert[] = [...CORE_ALERTS, ...ENDPOINT_ALERTS, ...NETWORK_ALERTS, ...EMAIL_ALERTS, ...IDENTITY_ALERTS, ...CLOUD_ALERTS]
   .sort((a, b) => Number(a.id.slice(3)) - Number(b.id.slice(3)));
