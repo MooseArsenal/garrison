@@ -12,6 +12,7 @@ import {
   DRILL_KEY, MAX_POINTS, decodeBase64, loadDrill, orderedOptions, recordDrill, resetDrill, scoreAnswer, summarize,
   type DrillProgress,
 } from '../src/drill/scoring';
+import { COACH, VERDICT_CONFUSION, coachFor, debrief, modelNote } from '../src/drill/coach';
 
 let failures = 0;
 function check(ok: unknown, msg: string) { if (!ok) { failures++; console.log('✗ ' + msg); } }
@@ -39,8 +40,41 @@ for (const a of DRILL_ALERTS) {
   if (a.answer.verdict !== 'true_positive') check(['informational', 'low'].includes(a.answer.severity), at + 'non-TP should be informational/low');
   verdictsSeen.add(a.answer.verdict); catsSeen.add(a.category);
 
+  // mentor mode: every alert carries the senior analyst's coaching notes
+  const c = coachFor(a);
+  check(c, at + 'no coach notes (src/drill/coach/*.ts)');
+  const coachText: string[] = [];
+  if (c) {
+    const giveaway = /\b(true positive|false positive|benign|malicious)\b/i;
+    const sevWord = new RegExp(`\\b(${SEVERITIES.join('|')})[ -]severity\\b`, 'i');
+    check(c.frame.length >= 80 && c.frame.length <= 600, at + `coach.frame should be 80-600 chars (${c.frame.length})`);
+    check(c.ask.length >= 3 && c.ask.length <= 4, at + 'coach.ask needs 3-4 questions');
+    for (const q of c.ask) check(q.trim().endsWith('?') && q.length >= 30, at + `coach.ask should be real questions: "${q.slice(0, 50)}"`);
+    // shown before the answer: must not hand over the verdict, severity or technique
+    for (const pre of [c.frame, ...c.ask]) {
+      check(!giveaway.test(pre), at + `pre-answer coach text names a verdict: "${pre.slice(0, 60)}"`);
+      check(!sevWord.test(pre), at + `pre-answer coach text names a severity: "${pre.slice(0, 60)}"`);
+      check(!/\bT\d{4}\b/.test(pre), at + `pre-answer coach text names a technique id: "${pre.slice(0, 60)}"`);
+    }
+    const fieldNames = new Set(a.fields.map(([k]) => k));
+    check(c.read.length >= 3 && c.read.length <= 6, at + 'coach.read needs 3-6 fields');
+    for (const [k, v] of c.read) {
+      check(fieldNames.has(k), at + `coach.read field "${k}" is not a field of this alert`);
+      check(v.length >= 40, at + `coach.read note for "${k}" is thin`);
+    }
+    check(new Set(c.read.map(([k]) => k)).size === c.read.length, at + 'coach.read repeats a field');
+    check(c.verdictWhy.length >= 100 && c.severityWhy.length >= 80, at + 'coach verdictWhy/severityWhy too thin');
+    const noCredit = a.options.filter((t) => t !== a.answer.technique && !(a.alsoAccept ?? []).includes(t));
+    check(Object.keys(c.whyNot).sort().join() === noCredit.sort().join(), at + `coach.whyNot must cover exactly ${noCredit.join(', ')}`);
+    for (const [t, why] of Object.entries(c.whyNot)) check(why.length >= 50, at + `coach.whyNot ${t} is thin`);
+    check(c.trap.length >= 80, at + 'coach.trap too thin');
+    check(c.pivots.length >= 2 && c.pivots.length <= 4 && c.pivots.every((x) => x.length >= 50), at + 'coach.pivots needs 2-4 substantial pivots');
+    check(c.habit.length >= 30 && c.habit.length <= 220, at + 'coach.habit should be one sentence (30-220 chars)');
+    coachText.push(c.frame, ...c.ask, ...c.read.map(([, v]) => v), c.verdictWhy, c.severityWhy, ...Object.values(c.whyNot), c.trap, ...c.pivots, c.habit);
+  }
+
   // fictional indicators only
-  const text = [...a.fields.flat(), ...(a.context ?? []), ...a.evidence, a.nextStep, a.explain].join(' ');
+  const text = [...a.fields.flat(), ...(a.context ?? []), ...a.evidence, a.nextStep, a.explain, ...coachText].join(' ');
   for (const ip of text.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g) ?? []) {
     const ok = /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
       /^192\.0\.2\./.test(ip) || /^198\.51\.100\./.test(ip) || /^203\.0\.113\./.test(ip) || /^(127\.0\.0\.1|0\.0\.0\.0)$/.test(ip);
@@ -51,6 +85,7 @@ for (const a of DRILL_ALERTS) {
     check(ok, at + `domain ${host} is not fictional`);
   }
 }
+for (const id of Object.keys(COACH)) check(ids.has(id), `coach notes for unknown alert ${id}`);
 check(DRILL_ALERTS.length >= 100, `expected at least 100 alerts, found ${DRILL_ALERTS.length}`);
 DRILL_ALERTS.forEach((a, i) => check(a.id === `td-${String(i + 1).padStart(2, '0')}`, `alert ${i + 1} should be td-${String(i + 1).padStart(2, '0')}, found ${a.id}`));
 check(verdictsSeen.size === 3, 'every verdict type should appear');
@@ -93,6 +128,21 @@ check(new Set(firstPos).size >= 3, `correct technique should not always sit in t
 // alsoAccept honoured
 const fake: DrillAlert = { ...DRILL_ALERTS[0], alsoAccept: [DRILL_ALERTS[0].options.find((t) => t !== DRILL_ALERTS[0].answer.technique)!] };
 check(scoreAnswer(fake, { ...fake.answer, technique: fake.alsoAccept![0] }).techniqueOk, 'alsoAccept should earn technique credit');
+
+// ---------------- 2b. mentor debrief ----------------
+for (const actual of VERDICTS) for (const chosen of VERDICTS) {
+  if (actual.id !== chosen.id) check((VERDICT_CONFUSION[`${actual.id}>${chosen.id}`] ?? '').length > 80, `no coaching for calling a ${actual.id} a ${chosen.id}`);
+}
+for (const a of DRILL_ALERTS) {
+  const good = debrief(a, a.answer);
+  check(good.length === 3 && good.every((l) => l.ok), `${a.id}: debrief of a perfect answer should be three passes`);
+  const bad = debrief(a, { verdict: wrongVerdict(a), severity: farSeverity(a), technique: wrongTech(a) });
+  check(bad.length === 3 && bad.every((l) => !l.ok && l.text.length > 80), `${a.id}: debrief of an all-wrong answer should coach all three calls`);
+  const c = coachFor(a);
+  if (c) check(bad[2].text.includes(c.whyNot[wrongTech(a)]), `${a.id}: technique debrief should use the alert's own why-not note`);
+  const note = modelNote(a);
+  check(note.includes(a.answer.technique) && note.includes(a.nextStep), `${a.id}: model note should carry the technique and next step`);
+}
 
 // ---------------- 3. storage + summary ----------------
 const mem = new Map<string, string>();

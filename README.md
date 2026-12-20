@@ -92,6 +92,17 @@ Each answer reveals the key evidence, the next step, and why. The **Weak areas**
 
 105 alerts across endpoint (32), network (27), email (20) and identity & cloud (26), at three difficulty levels, with a deliberate mix of 60 true positives, 21 benign true positives and 24 false positives. They cover 72 different ATT&CK techniques, from LSASS dumping and Kerberoasting to CloudTrail tampering, HTML smuggling and container escapes. Every external indicator uses documentation ranges (RFC 5737) and `example.*` domains.
 
+### Mentor mode: a senior analyst at the next desk
+
+Mentor mode (on by default; untick it in the filter bar for a quick-fire run) turns each alert into a coached walkthrough instead of an answer key:
+
+- **Before you answer**, the senior frames the alert — what kind of detection it is, how noisy it usually is, what triage has to settle — and, if you ask for a nudge, puts three or four guiding questions to you one at a time. They point at where to look, never at the answer (the validator rejects any pre-answer text that names a verdict, severity or technique).
+- **After you answer**, you get a debrief on *your* call: what calling a benign true positive a true positive says about how you read it, why your severity was high or low, and why the technique you picked is not what the detection saw. Then the senior's own read: the fields that matter and how to read each value, why the verdict and not the nearest other one, what moves the severity, why each other technique is wrong, the mistake new analysts usually make on this alert, where to pivot next and what result would change the call, the ticket note they would leave (next to yours), and one habit to take away.
+
+All of that is written content shipped with the app and works offline: every one of the 105 alerts has its own coaching notes in `src/drill/coach/`, and `npm run validate:drill` fails if any alert is missing them or if a note references a field or technique the alert does not have.
+
+**Ask the senior (optional, live).** If you also want to ask free-form questions ("what does LogonType 3 mean?", "review my notes"), paste your own Claude API key into the mentor panel. Garrison has no server, so the question goes from your browser straight to `api.anthropic.com`. What is sent: the alert, your questions, and — only after you have submitted — the answer key, your answer and your notes. Before you submit the answer key is not in the prompt at all, so the mentor cannot give it away. The key is held in memory (optionally `sessionStorage` until the tab closes); it is never written to `localStorage`, share links, assignments or exported progress. Use a key with a spend limit, and not on a shared computer. To ship a build with no network access at all, build with `VITE_GARRISON_AI=off`: the panel disappears and the Content-Security-Policy goes back to `connect-src 'none'`.
+
 ---
 
 ## Assign & grade (for teachers)
@@ -177,6 +188,8 @@ src/
     terminal.ts      the Windows command emulator
   scenarios/         one file per tier — data, not code (sd1.ts, soc1.ts, …)
   drill/             triage drill alerts (alerts.ts + pack-*.ts) and scoring (scoring.ts)
+  drill/coach/       per-alert senior-analyst coaching notes for mentor mode
+  ai/                optional live mentor (Claude API, learner-supplied key)
   ui/                React app: the tool consoles, work panel, briefing, debrief
 docs/
   SCENARIO_AUTHORING.md   how to write a new scenario
@@ -195,7 +208,7 @@ Scenarios are **data**. Each one patches a copy of the world and declares, as ma
 
 ## Tech stack
 
-TypeScript · React 18 · Vite 5. No backend, no database — progress lives in `localStorage`. Styled in the shared **MooseArsenal campaign-map** theme (Fraunces + IBM Plex, topographic ink on map paper).
+TypeScript · React 18 · Vite 5. No backend, no database — progress lives in `localStorage`. The only optional network call is the live mentor above, which loads the Anthropic SDK on demand and uses a key you supply. Styled in the shared **MooseArsenal campaign-map** theme (Fraunces + IBM Plex, topographic ink on map paper).
 
 ---
 

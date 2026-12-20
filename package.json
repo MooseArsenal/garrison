@@ -12,6 +12,7 @@
     "validate:drill": "tsx scripts/validate-drill.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
