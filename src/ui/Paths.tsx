@@ -107,7 +107,7 @@ function PathDetail({ path, progress, onBack, onPlay, onProgress }: {
             );
           })}
         </div>
-        {done === path.steps.length && <div className="card mt" style={{ background: 'var(--wash-low)', borderColor: '#A6C2B0' }}><strong>✓ Path complete.</strong> Nicely done — every lesson read and every case cleared.</div>}
+        {done === path.steps.length && <div className="card mt" style={{ background: 'var(--wash-low)', borderColor: 'var(--edge-good)' }}><strong>✓ Path complete.</strong> Nicely done — every lesson read and every case cleared.</div>}
       </div>
 
       {lessonIdx != null && (

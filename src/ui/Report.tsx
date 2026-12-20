@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { SKILLS, SKILL_LABELS, TIER_LABELS, TIER_ORDER, type Skill, type Tier } from '../engine/types';
 import { SCENARIOS_BY_TIER, ALL_SCENARIOS, getScenario } from '../scenarios';
 import { loadProgress, loadSettings } from '../engine/progress';
-import { scoreColor } from './common';
+import { BrandMark, scoreColor } from './common';
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
@@ -56,7 +56,7 @@ export function Report({ onExit }: { onExit: () => void }) {
       <div className="report-sheet">
         <div className="report-head">
           <div className="flex" style={{ gap: 12 }}>
-            <div className="logo" style={{ width: 44, height: 44 }}>🛡️</div>
+            <BrandMark />
             <div>
               <h1 style={{ fontSize: 22 }}>Garrison — Training Report</h1>
               <div className="small dim">IT &amp; Security Operations · Service Desk → SOC → CIRT</div>
@@ -163,7 +163,7 @@ function Radar({ skillAvg }: { skillAvg: Record<Skill, number | null> }) {
         <polygon key={ri} points={SKILLS.map((_, i) => pt(i, R * rr).join(',')).join(' ')} fill="none" stroke="var(--border)" strokeWidth={1} />
       ))}
       {SKILLS.map((_, i) => { const [x, y] = pt(i, R); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--border)" strokeWidth={1} />; })}
-      <polygon points={poly} fill="rgba(176,71,44,.22)" stroke="var(--accent)" strokeWidth={2} />
+      <polygon points={poly} fill="var(--accent-fill)" stroke="var(--accent)" strokeWidth={2} />
       {dataPts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.5} fill="var(--accent)" />)}
       {SKILLS.map((k, i) => {
         const [x, y] = pt(i, R + 14);

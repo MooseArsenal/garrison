@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { TIER_LABELS, TIER_ORDER, type Tier } from '../engine/types';
 import { SCENARIOS_BY_TIER, SCENARIO_IDS_BY_TIER, ALL_SCENARIOS } from '../scenarios';
 import { loadProgress, loadSettings, saveSettings, resetProgress, tierUnlocked, type Settings } from '../engine/progress';
-import { Diff, Modal, Pri, Sev, useToast } from './common';
+import { BrandMark, Diff, Modal, Pri, Sev, ThemeToggle, useToast } from './common';
 import { inboxMeta, arrivedAgo } from './inbox';
 
 const TIER_DESC: Record<Tier, string> = {
@@ -60,7 +60,7 @@ export function Home({ onPlay, onReport, onLearn, onTeach, onDrill, onStartShift
     <div className="home">
       <div className="brandbar">
         <div className="brand">
-          <div className="logo">🛡️</div>
+          <BrandMark />
           <div>
             <h1>Garrison</h1>
             <div className="sub">Shift console · Service Desk → SOC → CIRT</div>
@@ -72,6 +72,7 @@ export function Home({ onPlay, onReport, onLearn, onTeach, onDrill, onStartShift
           <button className="btn ghost sm" onClick={onReport}>📊 Report card</button>
           <button className="btn ghost sm" onClick={onTeach}>🎓 Teach</button>
           <button className="btn ghost sm" onClick={() => setShowSettings(true)}>⚙ Settings</button>
+          <ThemeToggle />
         </div>
       </div>
 
@@ -140,7 +141,7 @@ export function Home({ onPlay, onReport, onLearn, onTeach, onDrill, onStartShift
                 <span className="qrow-prev">{m.preview}</span>
               </span>
               <span className="qrow-side">
-                {m.tagKind === 'pri' ? <Pri p={m.tag} /> : m.tag.startsWith('SEV') ? <span className={`sev ${m.tag === 'SEV1' ? 'critical' : m.tag === 'SEV2' ? 'high' : 'medium'}`}>{m.tag}</span> : <Sev s={m.tag} />}
+                {m.tagKind === 'pri' ? <Pri p={m.tag} /> : m.tag.startsWith('SEV') ? <Sev s={m.tag} /> : <Sev s={m.tag} />}
                 <span className="qrow-cat">{s.category}</span>
                 <span className="qrow-diff"><Diff n={s.difficulty} /></span>
                 {p && !p.passed && <span className="qrow-attempt">retry · best {p.best}</span>}

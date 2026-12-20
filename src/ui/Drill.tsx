@@ -8,7 +8,7 @@ import {
   type DrillAnswer, type DrillProgress,
 } from '../drill/scoring';
 import { VERDICT_CONFUSION, coachFor, loadMentorMode, saveMentorMode } from '../drill/coach';
-import { Diff, Modal, scoreColor, useToast } from './common';
+import { Diff, Modal, ThemeToggle, scoreColor, useToast } from './common';
 import { MentorBefore, MentorDebrief } from './Mentor';
 
 const VERDICT_LABEL = Object.fromEntries(VERDICTS.map((v) => [v.id, v.label])) as Record<DrillVerdict, string>;
@@ -67,6 +67,7 @@ export function Drill({ onExit }: { onExit: () => void }) {
         <div className="flex" style={{ gap: 8 }}>
           <button className={`btn sm ${view === 'drill' ? 'primary' : 'ghost'}`} onClick={() => setView('drill')}>Alerts</button>
           <button className={`btn sm ${view === 'summary' ? 'primary' : 'ghost'}`} onClick={() => setView('summary')}>Weak areas</button>
+          <ThemeToggle />
         </div>
       </div>
 

@@ -49,7 +49,7 @@ export function Queue() {
           {intake.kind === 'incident' && (
             <div className="card">
               <div className="ticket-head"><span className="mono dim">{intake.number}</span>
-                <span className={`sev ${intake.severity === 'SEV1' ? 'critical' : intake.severity === 'SEV2' ? 'high' : 'medium'}`}>{intake.severity}</span>
+                <Sev s={intake.severity} />
                 <span className="small dim">declared by {userName(world, intake.declaredBy)}</span></div>
               <h3 style={{ margin: '6px 0' }}>{intake.title}</h3>
               <div className="ticket-body">{intake.summary}</div>

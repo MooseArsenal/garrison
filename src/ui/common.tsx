@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react';
+import { currentTheme, onThemeChange, toggleTheme } from './theme';
 
 // ---------------- Toasts ----------------
 type ToastKind = 'good' | 'bad' | 'info';
@@ -33,6 +34,28 @@ export function Modal({ title, children, onClose, footer, wide }: { title: React
         {footer && <div className="mf">{footer}</div>}
       </div>
     </div>
+  );
+}
+
+// ---------------- Brand mark + theme toggle ----------------
+/** The Garrison mark: a gatehouse. Same drawing as public/favicon.svg. */
+export function BrandMark({ size = 44 }: { size?: number }) {
+  return (
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="Garrison">
+      <rect width="32" height="32" rx="7" fill="#20261E" />
+      <path d="M7 25V10h3.6v3h3.2v-3h4.4v3h3.2v-3H25v15z" fill="#B0472C" />
+      <path d="M13.5 25v-4.5a2.5 2.5 0 0 1 5 0V25z" fill="#F0E1D6" />
+    </svg>
+  );
+}
+
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(onThemeChange, currentTheme, () => 'light' as const);
+  return (
+    <button type="button" className="btn ghost sm theme-toggle" onClick={() => toggleTheme()}
+      title="Toggle light / dark" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+      {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+    </button>
   );
 }
 

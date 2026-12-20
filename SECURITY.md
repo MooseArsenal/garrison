@@ -1,0 +1,63 @@
+# Security
+
+## Reporting a problem
+
+Please report vulnerabilities privately through GitHub's private vulnerability
+reporting: open the **Security** tab of
+[MooseArsenal/garrison](https://github.com/MooseArsenal/garrison/security/advisories/new)
+and choose **Report a vulnerability**. Please do not open a public issue.
+Include what you did, what happened and what you expected.
+
+## What Garrison is
+
+A static browser app (TypeScript, React, Vite). It has no server, no accounts
+and no database, and it never touches a real system: every host, user, address
+and domain in it belongs to a fictional company. Progress is stored only in the
+learner's own browser (`localStorage`).
+
+## Design
+
+**No network by default**
+- The standard production build makes no network requests. Fonts are bundled,
+  and the build ships a Content-Security-Policy: `default-src 'self'`,
+  `script-src 'self'` (no inline script), `connect-src 'none'`,
+  `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`.
+- The light/dark choice is applied by a small same-origin script and kept in
+  `localStorage` under `garrison-theme`.
+
+**Live mentor (optional, off by default)**
+- "Ask the senior" in the triage drill is compiled in only when the build is
+  made with `VITE_GARRISON_AI=on`. Otherwise its code and the Anthropic SDK are
+  not in the bundle.
+- With it on, the only change to the policy is
+  `connect-src https://api.anthropic.com`. Requests go from the learner's
+  browser straight to the Claude API through the official SDK, with a key the
+  learner pastes in. No key ships with the app.
+- The key is held in memory. If the learner ticks "keep until I close this
+  tab" it is also kept in `sessionStorage`. It is never written to
+  `localStorage`, a URL, a share link, an assignment or exported progress.
+- Before the learner submits an answer, the answer key is not in the prompt.
+  Replies are rendered as plain text. The model gets no tools.
+
+**Untrusted input**
+- Assignment links and returned receipts are decoded, validated and rendered
+  as text; nothing from them is executed or inserted as HTML.
+
+**ATT&CK data is fetched at build time only**
+- `npm run sync:attack` is run by a maintainer, not by the app. It downloads
+  MITRE's Enterprise ATT&CK file over https from `raw.githubusercontent.com`
+  (redirects refused, time and size limited) and reduces it to technique ids,
+  names and tactics in `src/drill/attack.generated.json`, which is reviewed
+  and committed like any other source file.
+
+## Known limits
+
+- With the live mentor on, the alert text, the learner's questions and (after
+  they submit) their answer and notes are sent to Anthropic. A key pasted into
+  a browser can be read by anyone with access to that browser session; use a
+  key with a spend limit, and not on a shared computer.
+- The policy is delivered in a `<meta>` tag, so `frame-ancestors` and other
+  header-only directives are not set. Add them at the web server if you host
+  a build.
+- Grading runs in the browser. A learner can edit their own stored progress;
+  receipts are a teaching aid, not proof of an exam result.

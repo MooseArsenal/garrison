@@ -49,7 +49,7 @@ export function Debrief({ result, onExit, onRetry, shift, onNext, onEndShift }: 
       </div>
 
       {r.forbiddenHits.length > 0 && (
-        <div className="card" style={{ borderColor: '#C79A93' }}>
+        <div className="card" style={{ borderColor: 'var(--edge-crit)' }}>
           <h4 style={{ color: 'var(--red)' }}>What hurt you most</h4>
           {r.forbiddenHits.map((f, i) => (
             <div key={i} className="mb"><strong>{f.label}</strong><div className="small dim">{f.why}</div></div>
@@ -100,7 +100,7 @@ export function Debrief({ result, onExit, onRetry, shift, onNext, onEndShift }: 
         </div>
       ))}
 
-      <div className="card" style={{ background: 'var(--wash-info)', borderColor: '#B9CDCE' }}>
+      <div className="card" style={{ background: 'var(--wash-info)', borderColor: 'var(--edge-info)' }}>
         <h4>Debrief</h4>
         <div className="small" style={{ lineHeight: 1.65 }}>{s.debrief}</div>
         <hr className="sep" />

@@ -62,7 +62,7 @@ export function Briefing({ onStart, onExit }: { onStart: () => void; onExit: () 
           <div className="card">
             <div className="ticket-head">
               <span className="mono dim">{intake.number}</span>
-              <span className={`sev ${intake.severity === 'SEV1' ? 'critical' : intake.severity === 'SEV2' ? 'high' : 'medium'}`}>{intake.severity}</span>
+              <Sev s={intake.severity} />
               <span className="small dim">declared by {userName(world, intake.declaredBy)} · {fmt(intake.openedAt)}</span>
             </div>
             <h3 style={{ margin: '6px 0' }}>{intake.title}</h3>

@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "validate": "tsx scripts/validate.ts",
-    "validate:drill": "tsx scripts/validate-drill.ts"
+    "validate:drill": "tsx scripts/validate-drill.ts",
+    "sync:attack": "tsx scripts/sync-attack.ts",
+    "export:seed": "tsx scripts/export-drill-seed.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

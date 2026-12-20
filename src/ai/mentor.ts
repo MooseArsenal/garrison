@@ -8,8 +8,10 @@
 //   - The key lives in memory. "Keep for this tab" stores it in sessionStorage
 //     (gone when the tab closes); it is never written to localStorage, never
 //     put in a URL, a share link, an assignment, or exported progress.
-//   - The production CSP allows connections to api.anthropic.com only, and
-//     only when the build has the feature on (VITE_GARRISON_AI, default on).
+//   - The feature is opt-in at build time: VITE_GARRISON_AI=on (also 1 / true).
+//     The default build does not contain this module or the SDK, and its CSP
+//     says connect-src 'none'. With the flag on, the CSP allows connections to
+//     api.anthropic.com only.
 //   - Replies are rendered as plain text. The model gets no tools.
 //   - Before the learner submits, the answer key is not in the prompt at all,
 //     so the mentor cannot leak what it was never told.
@@ -20,7 +22,8 @@ import { ATTACK, VERDICTS, type DrillAlert } from '../drill/alerts';
 import { coachFor } from '../drill/coach';
 import type { DrillAnswer } from '../drill/scoring';
 
-export const AI_AVAILABLE: boolean = import.meta.env.VITE_GARRISON_AI !== 'off';
+/** Compile-time flag set by vite.config.ts from VITE_GARRISON_AI (default off). */
+export const AI_AVAILABLE: boolean = __GARRISON_AI__;
 
 export const MENTOR_MODELS = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best explanations)' },
@@ -120,6 +123,13 @@ function contextMessage(alert: DrillAlert, submitted: (DrillAnswer & { score?: n
 
 // ---------------- conversation ----------------
 
+/** The official SDK, loaded on demand. The `if` tests the compile-time flag
+ *  directly so a default build drops the import (and the SDK) entirely. */
+async function loadSdk() {
+  if (__GARRISON_AI__) return (await import('@anthropic-ai/sdk')).default;
+  throw new MentorError('The live mentor is switched off in this build.');
+}
+
 export interface MentorTurn { role: 'user' | 'assistant'; text: string }
 
 /** One conversation about one alert in one phase. Holds the API-side history
@@ -145,7 +155,7 @@ export class MentorSession {
     if (!AI_AVAILABLE) throw new MentorError('The live mentor is switched off in this build.');
     if (!key) throw new MentorError('Add an API key to talk to the live mentor.');
 
-    const { default: AnthropicSdk } = await import('@anthropic-ai/sdk');
+    const AnthropicSdk = await loadSdk();
     const client = new AnthropicSdk({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 90_000 });
     const model = getModel();
 

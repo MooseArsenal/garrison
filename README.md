@@ -86,7 +86,7 @@ Sometimes you just want reps. **🎯 Triage drill** (top of the home screen, or 
 |------|:------:|-------|
 | **Verdict** | 50 | True positive · benign true positive (real behaviour, but authorized) · false positive (the behaviour the rule hunts for didn't happen) |
 | **Severity** after triage | 20 | Half credit one step off |
-| **ATT&CK technique** the detection is about | 30 | Four choices; IDs and names checked against ATT&CK Enterprise v20.1 |
+| **ATT&CK technique** the detection is about | 30 | Four choices; IDs and names come from MITRE's live Enterprise bundle (ATT&CK v20.1 at the last `npm run sync:attack`) |
 
 Each answer reveals the key evidence, the next step, and why. The **Weak areas** view breaks your score down by category and by verdict type, lists verdict mix-ups ("called a benign true positive a true positive ×2") and the techniques to review. A built-in Base64 decoder handles PowerShell `-enc` blobs.
 
@@ -101,7 +101,7 @@ Mentor mode (on by default; untick it in the filter bar for a quick-fire run) tu
 
 All of that is written content shipped with the app and works offline: every one of the 105 alerts has its own coaching notes in `src/drill/coach/`, and `npm run validate:drill` fails if any alert is missing them or if a note references a field or technique the alert does not have.
 
-**Ask the senior (optional, live).** If you also want to ask free-form questions ("what does LogonType 3 mean?", "review my notes"), paste your own Claude API key into the mentor panel. Garrison has no server, so the question goes from your browser straight to `api.anthropic.com`. What is sent: the alert, your questions, and — only after you have submitted — the answer key, your answer and your notes. Before you submit the answer key is not in the prompt at all, so the mentor cannot give it away. The key is held in memory (optionally `sessionStorage` until the tab closes); it is never written to `localStorage`, share links, assignments or exported progress. Use a key with a spend limit, and not on a shared computer. To ship a build with no network access at all, build with `VITE_GARRISON_AI=off`: the panel disappears and the Content-Security-Policy goes back to `connect-src 'none'`.
+**Ask the senior (optional, live, off by default).** The standard build makes no network requests at all: the live chat is not compiled in and the Content-Security-Policy says `connect-src 'none'`. To add it, build (or run the dev server) with `VITE_GARRISON_AI=on` (`1` and `true` also work; see `.env.example`). Then, if you want to ask free-form questions ("what does LogonType 3 mean?", "review my notes"), paste your own Claude API key into the mentor panel. Garrison has no server, so the question goes from your browser straight to `api.anthropic.com`. What is sent: the alert, your questions, and — only after you have submitted — the answer key, your answer and your notes. Before you submit the answer key is not in the prompt at all, so the mentor cannot give it away. The key is held in memory (optionally `sessionStorage` until the tab closes); it is never written to `localStorage`, share links, assignments or exported progress. Use a key with a spend limit, and not on a shared computer. The default model is `claude-opus-5-5`; the panel offers Sonnet and Haiku as cheaper choices. With the flag on, the only change to the policy is `connect-src https://api.anthropic.com`.
 
 ---
 
@@ -202,13 +202,18 @@ Scenarios are **data**. Each one patches a copy of the world and declares, as ma
 
 ### Every scenario is provably winnable
 
-`npm run validate` synthesises the ideal analyst's actions from each scenario's own grading rules, runs the real grading engine, and asserts the run passes with a high score — while an empty attempt fails. If a scenario can't be completed with its documented tools, or grades wrong, the check fails instead of teaching you something false. All 96 pass. `npm run validate:drill` does the same for the triage drill: every answer key is consistent, every indicator is fictional, and the scoring, weak-area summary and saved progress behave as documented.
+`npm run validate` synthesises the ideal analyst's actions from each scenario's own grading rules, runs the real grading engine, and asserts the run passes with a high score — while an empty attempt fails. If a scenario can't be completed with its documented tools, or grades wrong, the check fails instead of teaching you something false. All 96 pass. `npm run validate:drill` does the same for the triage drill: every answer key is consistent, every indicator is fictional, and the scoring, weak-area summary and saved progress behave as documented. It also fails if any ATT&CK technique ID used by an alert, an answer option or the coaching notes is unknown to, or revoked in, the technique table generated from MITRE's live bundle, and prints the replacement ID.
+
+Two maintainer scripts keep the drill in step with the rest of the MooseArsenal suite:
+
+- `npm run sync:attack` downloads MITRE's Enterprise ATT&CK STIX bundle (https, one pinned URL, no redirects, time and size limited) and regenerates `src/drill/attack.generated.json`, the table the app reads technique names and the ATT&CK version from. This happens at build time only; the app never fetches it. `npm run sync:attack -- --check` reports whether the committed table is out of date.
+- `npm run export:seed` writes the drill's alerts as a sample-event seed for detection-rule testing (`dist-export/drill-seed.json`, or a path you give). `npm run export:seed -- --check <path>` compares an existing seed file with the drill and lists every record and field that differs.
 
 ---
 
 ## Tech stack
 
-TypeScript · React 18 · Vite 5. No backend, no database — progress lives in `localStorage`. The only optional network call is the live mentor above, which loads the Anthropic SDK on demand and uses a key you supply. Styled in the shared **MooseArsenal campaign-map** theme (Fraunces + IBM Plex, topographic ink on map paper).
+TypeScript · React 18 · Vite 5. No backend, no database — progress lives in `localStorage`. The app makes no network requests; the one exception is the opt-in live mentor above (`VITE_GARRISON_AI=on`), which loads the official Anthropic SDK on demand and uses a key you supply. ATT&CK technique names come from MITRE's live STIX bundle at build time (`npm run sync:attack`), never at run time. Styled in the shared **MooseArsenal campaign-map** theme (Fraunces + IBM Plex, topographic ink on map paper), light by default with a dark mode toggle in the header (remembered in `localStorage` as `garrison-theme`).
 
 ---
 
