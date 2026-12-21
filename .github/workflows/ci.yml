@@ -39,4 +39,6 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Default build makes no network connections
-        run: grep -q "connect-src 'none'" dist/index.html
+        # Vite 8 writes the apostrophes in the policy as &#39;, which a browser
+        # reads back as the same policy. Accept either spelling.
+        run: grep -Eq "connect-src ('|&#39;)none('|&#39;)" dist/index.html
