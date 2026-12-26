@@ -15,11 +15,19 @@ const TIER_DESC: Record<Tier, string> = {
 
 const QUEUE_SIZE = 5;
 
+// First-run cue. Shown until the first case is attempted or it is hidden;
+// the choice stays in this browser, like the rest of Garrison's progress.
+const START_KEY = 'garrison-start-hidden';
+function startHidden(): boolean {
+  try { return localStorage.getItem(START_KEY) === '1'; } catch { return false; }
+}
+
 export function Home({ onPlay, onReport, onLearn, onTeach, onDrill, onStartShift }: { onPlay: (id: string) => void; onReport: () => void; onLearn: () => void; onTeach: () => void; onDrill: () => void; onStartShift: (scope: string[], label: string) => void }) {
   const [progress, setProgress] = useState(loadProgress());
   const [settings, setSettings] = useState<Settings>(loadSettings());
   const [showSettings, setShowSettings] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [hideStart, setHideStart] = useState(startHidden());
   const toast = useToast();
 
   const unlocked = useMemo(
@@ -82,6 +90,35 @@ export function Home({ onPlay, onReport, onLearn, onTeach, onDrill, onStartShift
         <div className="stat"><div className="n">{stats.avg || '—'}</div><div className="l">Avg score</div></div>
         <div className="stat"><div className="n">{progress.history.length}</div><div className="l">Total attempts</div></div>
       </div>
+
+      {!hideStart && stats.attempted === 0 && progress.history.length === 0 && (
+        <section className="start-here" aria-label="Start here">
+          <div className="start-head">
+            <h2>First shift? Start here</h2>
+            <button className="btn ghost sm" onClick={() => {
+              try { localStorage.setItem(START_KEY, '1'); } catch { /* hidden for this visit only */ }
+              setHideStart(true);
+            }}>Hide this</button>
+          </div>
+          <p className="small dim">You work cases the way a real desk does: read the briefing, investigate with the tools, decide, then write it up. A debrief scores each one and explains what a senior would have done.</p>
+          <ol>
+            {queue[0] && (
+              <li>
+                <button className="start-link" onClick={() => onPlay(queue[0].id)}>Open your first case</button>
+                <span className="small dim">{inboxMeta(queue[0]).subject}. It is the gentlest one in this queue.</span>
+              </li>
+            )}
+            <li>
+              <button className="start-link" onClick={onDrill}>Warm up with the triage drill</button>
+              <span className="small dim">Quick-fire alerts: pick a verdict and severity, with a mentor explaining each answer.</span>
+            </li>
+            <li>
+              <button className="start-link" onClick={onLearn}>Read first</button>
+              <span className="small dim">Short lessons on the skills each tier expects, if you would rather study before a case.</span>
+            </li>
+          </ol>
+        </section>
+      )}
 
       {/* tier selector */}
       <div className="tier-tabs">

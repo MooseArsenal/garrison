@@ -623,3 +623,11 @@ fieldset:disabled .drill-opt, fieldset:disabled .drill-pill { cursor: default; }
 .deck-banner.gen details { margin-top: 6px; }
 .deck-banner.gen ul { margin: 6px 0 0; padding-left: 18px; }
 .gen-flag { color: var(--amber); font-weight: 600; }
+
+/* First-run cue on the home screen. */
+.start-here { border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--surface); padding: 14px 16px; margin: 0 0 16px; }
+.start-here .start-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.start-here h2 { margin: 0; font-size: 1.1rem; }
+.start-here ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.start-here li > span { display: block; }
+.start-link { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
